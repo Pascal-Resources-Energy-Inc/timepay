@@ -3232,59 +3232,70 @@ class FormApprovalController extends Controller
 
     }
 
-    public function approveDtr(Request $request,$id){
-        $employee_dtr = EmployeeDtr::where('id', $id)->first();
-        if($employee_dtr){
-                $employee_approver = EmployeeApprover::where('user_id', $employee_dtr->user_id)
-                                                    ->where('approver_id', auth()->user()->id)
-                                                    ->first();
-
-                $total_approvers = EmployeeApprover::where('user_id', $employee_dtr->user_id)->count();
-
-                if($employee_approver->as_final == 'on' || $total_approvers == 1){
-                    EmployeeDtr::Where('id', $id)->update([
-                        'approved_date' => date('Y-m-d'),
-                        'status' => 'Approved',
-                        'approval_remarks' => $request->approval_remarks,
-                        'level' => 1,
-                    ]);
-                    $employee_data = EmployeeDtr::with('employee')->findOrfail($id);
-
-                            if($employee_data->time_in != null)
-                            {
-                                 $attendance = new AttendanceLog;
-                                $attendance->emp_code = $employee_data->employee->employee_code;
-                                $attendance->date = date('Y-m-d',strtotime($employee_data->dtr_date));
-                                $attendance->location = "DTR Correction";
-                                $attendance->ip_address ="DTR Correction";
-                                $attendance->date = date('Y-m-d',strtotime($employee_data->dtr_date));
-                                $attendance->datetime = $employee_data->time_in;
-                                $attendance->type = "0";
-                                $attendance->save();
-                            }
-                            if($employee_data->time_out != null)
-                            {
-                                $attendance = new AttendanceLog;
-                                $attendance->emp_code = $employee_data->employee->employee_code;
-                                $attendance->date = date('Y-m-d',strtotime($employee_data->dtr_date));
-                                $attendance->location = "DTR Correction";
-                                $attendance->ip_address ="DTR Correction";
-                                $attendance->datetime = $employee_data->time_out;
-                                $attendance->type = "1";
-                                $attendance->save();
-                            }
-                            $this->syncAttendance($employee_data->dtr_date,$employee_data->employee->employee_code);
-
-                } else {
-                    EmployeeDtr::Where('id', $id)->update([
-                        'approval_remarks' => $request->approval_remarks,
-                        'level' => $employee_approver->level+1,
-                    ]);
-                }
-
-            Alert::success('DTR has been approved.')->persistent('Dismiss');
+    public function approveDtr(Request $request, $id)
+    {
+        $approved = $this->recordDtrApproval($id, auth()->user()->id, $request->approval_remarks);
+        if (!$approved) {
+            Alert::error('This DTR is not awaiting your approval or its approver levels are invalid.')->persistent('Dismiss');
             return back();
         }
+
+        Alert::success('Your DTR approval has been recorded.')->persistent('Dismiss');
+        return back();
+    }
+
+    private function recordDtrApproval($id, $approverId, $remarks)
+    {
+        return DB::transaction(function () use ($id, $approverId, $remarks) {
+            $dtr = EmployeeDtr::with('employee')->where('id', $id)->lockForUpdate()->first();
+            if (!$dtr || $dtr->status !== 'Pending') {
+                return false;
+            }
+
+            $approvers = EmployeeApprover::where('user_id', $dtr->user_id)->orderBy('level')->get();
+            if ($approvers->isEmpty() || $approvers->pluck('level')->unique()->count() !== $approvers->count()) {
+                return false;
+            }
+
+            $currentLevel = (int) $dtr->level === 0 ? (int) $approvers->first()->level : (int) $dtr->level;
+            $current = $approvers->first(function ($approver) use ($currentLevel, $approverId) {
+                return (int) $approver->level === $currentLevel && (int) $approver->approver_id === (int) $approverId;
+            });
+            if (!$current) {
+                return false;
+            }
+
+            $next = $approvers->first(function ($approver) use ($currentLevel) {
+                return (int) $approver->level > $currentLevel;
+            });
+            $values = ['approval_remarks' => $remarks];
+            if ($next) {
+                $values['level'] = $next->level;
+            } else {
+                $values['approved_date'] = date('Y-m-d');
+                $values['status'] = 'Approved';
+                $values['level'] = $currentLevel;
+            }
+            EmployeeDtr::where('id', $id)->update($values);
+
+            if (!$next) {
+                foreach (['time_in' => '0', 'time_out' => '1'] as $field => $type) {
+                    if ($dtr->$field !== null) {
+                        $attendance = new AttendanceLog;
+                        $attendance->emp_code = $dtr->employee->employee_code;
+                        $attendance->date = date('Y-m-d', strtotime($dtr->dtr_date));
+                        $attendance->location = 'DTR Correction';
+                        $attendance->ip_address = 'DTR Correction';
+                        $attendance->datetime = $dtr->$field;
+                        $attendance->type = $type;
+                        $attendance->save();
+                    }
+                }
+                $this->syncAttendance($dtr->dtr_date, $dtr->employee->employee_code);
+            }
+
+            return true;
+        });
     }
 
     public function declineDtr(Request $request,$id){
@@ -3364,107 +3375,23 @@ class FormApprovalController extends Controller
     // }
     public function approveDtrAll(Request $request)
     {
-        try {
+        $ids = json_decode($request->ids, true);
+        if (!is_array($ids) || empty($ids)) {
+            return response()->json(['success' => false, 'message' => 'No selected DTR found.']);
+        }
 
-            $ids = json_decode($request->ids, true);
-
-            if(empty($ids) || count($ids) == 0){
-
-                return response()->json([
-                    'success' => false,
-                    'message' => 'No selected DTR found.'
-                ]);
-            }
-
-            $count = 0;
-
-            foreach($ids as $id){
-
-                $employee_dtr = EmployeeDtr::with('employee')
-                    ->where('id', $id)
-                    ->first();
-
-                if(!$employee_dtr){
-                    continue;
-                }
-
-                $employee_approver = EmployeeApprover::where('user_id', $employee_dtr->user_id)
-                    ->where('approver_id', auth()->user()->id)
-                    ->first();
-
-                if(!$employee_approver){
-                    continue;
-                }
-
-                // FINAL APPROVER
-                if($employee_approver->as_final == 'on'){
-
-                    EmployeeDtr::where('id', $id)->update([
-                        'approved_date' => now(),
-                        'status' => 'Approved',
-                        'approval_remarks' => 'Approved',
-                        'level' => 1,
-                    ]);
-
-                    // TIME IN
-                    if($employee_dtr->time_in){
-
-                        AttendanceLog::create([
-                            'emp_code' => $employee_dtr->employee->employee_code,
-                            'date' => date('Y-m-d', strtotime($employee_dtr->dtr_date)),
-                            'location' => 'DTR Correction',
-                            'ip_address' => 'DTR Correction',
-                            'datetime' => $employee_dtr->time_in,
-                            'type' => '0'
-                        ]);
-                    }
-
-                    // TIME OUT
-                    if($employee_dtr->time_out){
-
-                        AttendanceLog::create([
-                            'emp_code' => $employee_dtr->employee->employee_code,
-                            'date' => date('Y-m-d', strtotime($employee_dtr->dtr_date)),
-                            'location' => 'DTR Correction',
-                            'ip_address' => 'DTR Correction',
-                            'datetime' => $employee_dtr->time_out,
-                            'type' => '1'
-                        ]);
-                    }
-
-                    // SYNC ATTENDANCE
-                    $this->syncAttendance(
-                        $employee_dtr->dtr_date,
-                        $employee_dtr->employee->employee_code
-                    );
-
-                } else {
-
-                    // NEXT LEVEL APPROVAL
-                    EmployeeDtr::where('id', $id)->update([
-                        'approval_remarks' => 'Approved',
-                        'level' => $employee_dtr->level + 1
-                    ]);
-                }
-
+        $count = 0;
+        foreach (array_unique($ids) as $id) {
+            if ($this->recordDtrApproval($id, auth()->user()->id, 'Approved')) {
                 $count++;
             }
-
-            return response()->json([
-                'success' => true,
-                'count' => $count,
-                'message' => 'DTR approved successfully.'
-            ]);
-
-        } catch (\Exception $e){
-
-            return response()->json([
-                'success' => false,
-                'message' => $e->getMessage(),
-                'line' => $e->getLine(),
-                'file' => $e->getFile()
-            ], 500);
         }
+
+        return response()->json([
+            'success' => $count > 0,
+            'count' => $count,
+            'message' => $count ? 'DTR approvals recorded successfully.' : 'No selected DTR is awaiting your approval or its approver levels are invalid.',
+        ]);
     }
 
     public function disapproveDtrAll(Request $request){
@@ -5841,6 +5768,27 @@ class FormApprovalController extends Controller
         ));
     }
 
+    public function viewPublicationAttachment($id, PublicationRequestWorkflowService $workflow)
+    {
+        $user = auth()->user();
+        $isEmailPublisher = strcasecmp(
+            $user->email,
+            (string) config('publication.email_publisher')
+        ) === 0;
+
+        abort_unless($workflow->isWorkflowApprover($user) || $isEmailPublisher, 403);
+
+        $pr = PublicationRequest::findOrFail($id);
+        $entry = collect($pr->approvalHistory())->reverse()->firstWhere('stage', 'Publishing');
+        $path = $entry['attachment'] ?? null;
+
+        abort_unless(is_string($path) && preg_match('~^publication_request/[A-Za-z0-9_-]+\.(jpg|jpeg|png|webp)$~i', $path), 404);
+        $disk = \Illuminate\Support\Facades\Storage::disk('public');
+        abort_unless($disk->exists($path), 404);
+
+        return $disk->response($path);
+    }
+
     public function formPublicationApproval(
         Request $request,
         PublicationRequestWorkflowService $workflow
@@ -5866,12 +5814,10 @@ class FormApprovalController extends Controller
             auth()->user()
         );
 
-        $approvedPublishedFilter = 'Approved / Published';
-
         $filter_status = $request->filled('status')
             ? $request->status
             : ($isEmailPublisher
-                ? $approvedPublishedFilter
+                ? PublicationRequest::STATUS_APPROVED
                 : ($actionableStatuses[0] ?? PublicationRequest::STATUS_FOR_REVIEW));
 
         if ($filter_status === 'All') {
@@ -5885,11 +5831,6 @@ class FormApprovalController extends Controller
                     ])->orWhere('approved_by', $approver);
                 });
             }
-        } elseif ($filter_status === $approvedPublishedFilter) {
-            $query = PublicationRequest::whereIn('status', [
-                PublicationRequest::STATUS_APPROVED,
-                PublicationRequest::STATUS_PUBLISHED,
-            ]);
         } else {
             $query = PublicationRequest::where('status', $filter_status);
         }
@@ -5900,7 +5841,6 @@ class FormApprovalController extends Controller
                 PublicationRequest::STATUS_APPROVED,
                 PublicationRequest::STATUS_PUBLISHED,
                 PublicationRequest::STATUS_DECLINED,
-                $approvedPublishedFilter,
             ], true)
         ) {
             $query->where('approved_by', $approver);
@@ -5922,20 +5862,6 @@ class FormApprovalController extends Controller
         }
         if ($request->filled('to')) {
             $query->whereDate('submitted_at', '<=', $request->to);
-        }
-
-        if ($filter_status === $approvedPublishedFilter) {
-            $query->orderByRaw(
-                'CASE
-            WHEN status = ? THEN 0
-            WHEN status = ? THEN 1
-            ELSE 2
-        END ASC',
-                [
-                    PublicationRequest::STATUS_APPROVED,
-                    PublicationRequest::STATUS_PUBLISHED,
-                ]
-            );
         }
 
         $requests = $query->orderBy('submitted_at', 'DESC')->get();
@@ -5963,10 +5889,9 @@ class FormApprovalController extends Controller
             PublicationRequest::STATUS_FOR_PUBLICATION
         )->count();
 
-        $approvedAndPublishedQuery = PublicationRequest::whereIn('status', [
-            PublicationRequest::STATUS_APPROVED,
-            PublicationRequest::STATUS_PUBLISHED,
-        ]);
+        $approved = PublicationRequest::where('status', PublicationRequest::STATUS_APPROVED)->count();
+
+        $published = PublicationRequest::where('status', PublicationRequest::STATUS_PUBLISHED)->count();
 
         $declinedQuery = PublicationRequest::where(
             'status',
@@ -5974,11 +5899,9 @@ class FormApprovalController extends Controller
         );
 
         if ($isPublicationApprover) {
-            $approvedAndPublishedQuery->where('approved_by', $approver);
             $declinedQuery->where('approved_by', $approver);
         }
 
-        $approvedAndPublished = $approvedAndPublishedQuery->count();
         $declined = $declinedQuery->count();
 
         $recipientEmails = \App\User::whereHas('employee', function ($query) {
@@ -6001,7 +5924,8 @@ class FormApprovalController extends Controller
                 'for_review'      => $for_review,
                 'for_approval'    => $for_approval,
                 'for_publication' => $for_publication,
-                'approved_and_published' => $approvedAndPublished,
+                'approved'        => $approved,
+                'published'       => $published,
                 'declined'        => $declined,
                 'approver_id'     => $approver,
                 'recipientEmails' => $recipientEmails,
@@ -6111,7 +6035,7 @@ class FormApprovalController extends Controller
     }
     
     // ethan's part for publication
-    public function sendPublication(Request $request, $id) {
+    public function publishRequest(Request $request, $id) {
         $user = auth()->user();
 
         // only the configured email publisher can perform this action.
@@ -6149,6 +6073,11 @@ class FormApprovalController extends Controller
 
             return back();
         }
+
+        $validated = $request->validate([
+            'remarks' => 'nullable|string|max:5000',
+            'attachment' => 'nullable|mimes:jpg,jpeg,png,webp|max:10240',
+        ]);
 
         // $validated = $request->validate([
         //     'recipients' => 'required|array|min:1',
@@ -6202,13 +6131,20 @@ class FormApprovalController extends Controller
 
             $history = $pr->approvalHistory();
 
+            $imagePath = null;
+
+            if ($request->hasFile('attachment')) {
+                $imagePath = $request->file('attachment')->store('publication_request', 'public');
+            }
+
             $history[] = [
                 'stage' => 'Publishing',
                 'status' => 'Published',
                 'publisher_id' => $user->id,
                 'publisher_name' => $publisherName,
                 'publisher_email' => $user->email,
-                'remarks' => null,
+                'remarks' => $validated['remarks'] ?? null,
+                'attachment' => $imagePath,
                 'published_at' => now()->format('Y-m-d H:i:s'),
             ];
 

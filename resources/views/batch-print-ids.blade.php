@@ -52,15 +52,16 @@
         white-space: normal;
         overflow-wrap: anywhere;
         line-height: 1.1;
-        font-size: 12.5px;
+        font-size: 14px;
 
         color: white !important;
-        margin: 0;
+        margin: 5px;
     }
 
     .position-long {
         line-height: 1.1;
-        margin-left: 5px;
+        margin-bottom: -5px;
+        margin-left: 4px;
     }
 
     .id-row {
@@ -187,14 +188,14 @@
             </div>
 
             <!-- back id -->
-            <div class="id-card flex flex-col border border-gray-700">
+            <div class="id-card relative flex flex-col border border-gray-700">
                 <div class="w-full shrink-0 mt-2">
                     <img src="/images/red.png" class="w-full h-full object-cover" alt="blue">
                 </div>
 
-                <div class="flex flex-col flex-1 gap-4 px-2 w-full mx-auto">
+                <div class="flex flex-col flex-1 gap-3 px-2 w-full mx-auto">
                     <div class="flex flex-col gap-2">
-                        <div class="mt-1 mx-auto">
+                        <div class="mt-3 mx-auto">
                             <p class="text-gray-900 text-[10px] leading-tight pr-5">SSS No: {{ $iur->user->sss_number ?? '-' }}</p>
                             <p class="text-gray-900 text-[10px] leading-tight pr-5 mb-2">TIN: {{ $iur->user->tax_number ?? '-' }}</p>
                             <p class="text-gray-900 text-[10px] leading-tight pr-5">Birthday: {{ $iur->user->birth_date ? date('F d, Y', strtotime($iur->user->birth_date)) : '-' }}</p>
@@ -210,11 +211,11 @@
                         <p class="text-center font-semibold leading-tight text-[10px]">{{ $iur->user->contact_person->contact_number ?? '' }}</p>
                     </div>
 
-                    <div>
-                        <p class="gray_text text-gray-500 text-center text-[8px] font-semibold leading-tight">This card is temporary and non-transferable. It must be surrendered upon termination of employment.</p>
+                    <div class="absolute bottom-[85px] left-1/2 -translate-x-1/2 w-full">
+                        <p class="gray_text text-gray-500 text-center text-[7.3px] font-semibold leading-tight">This card is temporary and non-transferable. It must be surrendered upon termination of employment.</p>
                     </div>
 
-                    <div class="mx-auto w-[74px]">
+                    <div class="absolute bottom-[12px] left-1/2 -translate-x-1/2 w-[74px]">
                         <img src="{{ route('confid') }}" alt="Authorized signature">
                     </div>
                 </div>

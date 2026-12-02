@@ -2154,9 +2154,13 @@ class EmployeeController extends Controller
         }
 
         $locations = AttendanceLog::groupBy('location')->get(['location']);
-        $attendances = AttendanceLog::with(['employee:id,employee_number,first_name,last_name'])
+        $attendances = AttendanceLog::select(['id', 'emp_code', 'datetime', 'type', 'location', 'ip_address', 'image', 'lat', 'long', 'location_maps'])
+            ->with(['employee:id,employee_number,first_name,last_name'])
             ->where('location', $request->location)
             ->whereBetween('date', [$from_date, $to_date])
+            ->when(!$request->filled('location') || !$from_date || !$to_date, function ($query) {
+                $query->whereRaw('1 = 0');
+            })
             ->orderBy('datetime', 'desc')
             ->paginate($perPage)
             ->appends($request->except('page'));

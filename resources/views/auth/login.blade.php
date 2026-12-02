@@ -7,7 +7,6 @@
       <div class="auth-panels" id="auth-panels">
       <div class="auth-panel login-panel" id="login-panel">
       <div class="login-heading">
-        <p class="login-app-name">{{ config('app.name', 'Laravel') }}</p>
         <h1>Login</h1>
         <p>HERA - Human Employee Resources Access.</p>
       </div>

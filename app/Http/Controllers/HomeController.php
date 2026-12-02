@@ -23,7 +23,6 @@ use Carbon\Carbon;
 use App\LeavePlan;
 use stdClass;
 use RealRashid\SweetAlert\Facades\Alert;
-use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
@@ -265,10 +264,6 @@ class HomeController extends Controller
         
         $adminStats['locations'] = $locations;
 
-        $hubLocations = HubPerLocation::whereNotNull('lat')
-            ->whereNotNull('long')
-            ->where('hub_status', 'Open')
-            ->get(['id', 'hub_name', 'hub_code', 'lat', 'long', 'retail_hub_address']);
         $userId = auth()->id();
         if ($userId) {
             $assignedHubIds = DB::table('hub_per_location_id')
@@ -736,8 +731,8 @@ class HomeController extends Controller
             FROM attendances 
             WHERE employee_code = ?
                 AND time_in IS NOT NULL
-                AND time_in >= DATE_FORMAT(CURDATE(), '%Y-%m-01')
-                AND time_in < DATE_ADD(DATE_FORMAT(CURDATE(), '%Y-%m-01'), INTERVAL 1 MONTH)
+                AND MONTH(time_in) = MONTH(CURDATE())
+                AND YEAR(time_in) = YEAR(CURDATE())
             GROUP BY DATE(time_in)
             HAVING TIME(MIN(time_in)) > ADDTIME(?, '00:01:00')
                 AND late_minutes > 0
@@ -833,8 +828,7 @@ class HomeController extends Controller
         $attendanceData = DB::table('attendances')
             ->select(DB::raw('DATE(created_at) as date'), DB::raw('MIN(time_in) as time_in'))
             ->where('employee_code', $employeeNumber)
-            ->where('created_at', '>=', $startDate->toDateString())
-            ->where('created_at', '<', $endDate->copy()->addDay()->toDateString())
+            ->whereBetween(DB::raw('DATE(created_at)'), [$startDate->toDateString(), $endDate->toDateString()])
             ->groupBy(DB::raw('DATE(created_at)'))
             ->pluck('time_in', 'date');
 

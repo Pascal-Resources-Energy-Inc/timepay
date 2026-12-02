@@ -6,14 +6,6 @@ use App\Http\Controllers\Controller;
 use Illuminate\Foundation\Auth\AuthenticatesUsers;
 use Illuminate\Http\Request;
 
-use App\EmployeeLeave;
-use App\EmployeeOvertime;
-use App\EmployeeWfh;
-use App\EmployeeOb;
-use App\EmployeeDtr;
-
-use App\EmployeeApprover;
-
 class LoginController extends Controller
 {
     /*
@@ -74,61 +66,6 @@ class LoginController extends Controller
     }
 
     public function authenticated(Request $request, $user) {
-
-        $user_ids = EmployeeApprover::select('user_id')->where('approver_id',$user->id)->pluck('user_id')->toArray();
-
-        if(count($user_ids) != 0){
-
-            $today = date('Y-m-d');
-            $from_date = date('Y-m-d',(strtotime ( '-1 month' , strtotime ( $today) ) ));
-            $to_date = date('Y-m-d', strtotime('+1 day', strtotime($today)));
-
-            $pending_leave_count = EmployeeLeave::select('user_id')
-                                        ->whereIn('user_id',$user_ids)
-                                        ->where('status','Pending')
-                                        ->where('created_at','>=',$from_date)
-                                        ->where('created_at','<',$to_date)
-                                        ->count();
-            $request_to_cancel = EmployeeLeave::select('user_id')
-                                        ->whereIn('user_id',$user_ids)
-                                        ->where('created_at','>=',$from_date)
-                                        ->where('created_at','<',$to_date)
-                                        ->where('request_to_cancel','1')
-                                        ->count();
-
-            $pending_overtime_count = EmployeeOvertime::select('user_id')
-                                        ->whereIn('user_id',$user_ids)
-                                        ->where('status','Pending')
-                                        ->where('created_at','>=',$from_date)
-                                        ->where('created_at','<',$to_date)
-                                        ->count();
-            $pending_wfh_count = EmployeeWfh::select('user_id')
-                                        ->whereIn('user_id',$user_ids)
-                                        ->where('status','Pending')
-                                        ->where('created_at','>=',$from_date)
-                                        ->where('created_at','<',$to_date)
-                                        ->count();
-            $pending_dtr_count = EmployeeDtr::select('user_id')
-                                        ->whereIn('user_id',$user_ids)
-                                        ->where('status','Pending')
-                                        ->where('created_at','>=',$from_date)
-                                        ->where('created_at','<',$to_date)
-                                        ->count();
-            $pending_ob_count = EmployeeOb::select('user_id')
-                                        ->whereIn('user_id',$user_ids)
-                                        ->where('status','Pending')
-                                        ->where('created_at','>=',$from_date)
-                                        ->where('created_at','<',$to_date)
-                                        ->count();
-
-            session([
-                'pending_leave_count'=>$pending_leave_count + $request_to_cancel,
-                'pending_overtime_count'=>$pending_overtime_count,
-                'pending_wfh_count'=>$pending_wfh_count,
-                'pending_dtr_count'=>$pending_dtr_count,
-                'pending_ob_count'=>$pending_ob_count,
-            ]);
-        }
 
         if ($user->employee->is_new_employee) {
             session(['show_wizard' => true]);

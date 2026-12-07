@@ -2432,9 +2432,13 @@ class FormApprovalController extends Controller
         if (!isset($sorts[$sort])) {
             $sort = 'newest';
         }
+        $perPage = (int) $request->input('per_page', 20);
+        if (!in_array($perPage, [20, 50, 70], true)) {
+            $perPage = 20;
+        }
         $iurs = $query->orderBy($sorts[$sort][0], $sorts[$sort][1])
             ->orderBy('id', $sorts[$sort][1])
-            ->paginate(25)
+            ->paginate($perPage)
             ->appends($request->except('page'));
 
         $iurAllQuery = IUR::query();
@@ -2470,6 +2474,7 @@ class FormApprovalController extends Controller
             'to' => $to_date,
             'status' => $filter_status,
             'search' => $search,
+            'perPage' => $perPage,
             'sort' => $sort,
             'hasAccountabilities' => $hasAccountabilities,
             'approvers' => $approvers

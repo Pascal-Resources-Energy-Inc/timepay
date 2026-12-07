@@ -107,6 +107,8 @@
 
             {{-- Filter Form --}}
             <form method='get' onsubmit='show();' enctype="multipart/form-data" class="border rounded bg-light p-3 mt-3 mb-4">
+              <input type="hidden" name="search" value="{{ $search }}">
+              <input type="hidden" name="per_page" value="{{ $perPage }}">
               <div class="row align-items-end">
                 <div class='col-12 col-md-6 col-xl-3'>
                   <div class="form-group mb-3 mb-xl-0">
@@ -158,28 +160,6 @@
                   </div>
                 </div>
               </div>
-              <div class="row align-items-end mt-3">
-                <div class="col-12 col-md-6 col-xl-5">
-                  <div class="form-group mb-3 mb-md-0">
-                    <label for="iur-search">Search requests</label>
-                    <input type="search" id="iur-search" name="search" value="{{ $search }}" class="form-control form-control-sm" placeholder="Reference, employee, location, status or notes">
-                  </div>
-                </div>
-                <div class="col-12 col-md-4 col-xl-3">
-                  <div class="form-group mb-3 mb-md-0">
-                    <label for="iur-sort">Sort by</label>
-                    <select id="iur-sort" name="sort" class="form-control form-control-sm">
-                      <option value="newest" {{ $sort === 'newest' ? 'selected' : '' }}>Newest first</option>
-                      <option value="oldest" {{ $sort === 'oldest' ? 'selected' : '' }}>Oldest first</option>
-                      <option value="reference" {{ $sort === 'reference' ? 'selected' : '' }}>Reference number</option>
-                      <option value="status" {{ $sort === 'status' ? 'selected' : '' }}>Status</option>
-                    </select>
-                  </div>
-                </div>
-                <div class="col-12 col-md-auto">
-                  <button type="submit" class="btn btn-primary btn-sm">Search</button>
-                </div>
-              </div>
             </form>
 
             {{-- Bulk Actions --}}
@@ -201,6 +181,30 @@
               </label>
             </div>
             @endif 
+
+            <form method="get" class="d-flex flex-wrap align-items-end mb-3" style="gap: 12px;">
+              @if ($from)
+                <input type="hidden" name="from" value="{{ $from }}">
+              @endif
+              @if ($to)
+                <input type="hidden" name="to" value="{{ $to }}">
+              @endif
+              <input type="hidden" name="status" value="{{ $status }}">
+
+              <div class="form-group mb-0 w-100" style="max-width: 320px;">
+                <label for="iur-search" class="mb-1">Search:</label>
+                <input id="iur-search" type="search" name="search" value="{{ $search }}"
+                  class="form-control form-control-sm" placeholder="Search Reference No. / Employee">
+              </div>
+              <div class="form-group mb-0 ml-auto">
+                <label for="iur-per-page" class="mb-1">Per page</label>
+                <select id="iur-per-page" name="per_page" class="form-control form-control-sm" onchange="this.form.submit()">
+                  @foreach ([20, 50, 70] as $pageSize)
+                    <option value="{{ $pageSize }}" {{ $perPage === $pageSize ? 'selected' : '' }}>{{ $pageSize }}</option>
+                  @endforeach
+                </select>
+              </div>
+            </form>
 
             @php
               $currentApproverLocation = optional(auth()->user()->employee)->location;

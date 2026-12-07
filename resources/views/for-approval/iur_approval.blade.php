@@ -107,6 +107,8 @@
 
             {{-- Filter Form --}}
             <form method='get' onsubmit='show();' enctype="multipart/form-data" class="border rounded bg-light p-3 mt-3 mb-4">
+              <input type="hidden" name="search" value="{{ $search }}">
+              <input type="hidden" name="per_page" value="{{ $perPage }}">
               <div class="row align-items-end">
                 <div class='col-12 col-md-6 col-xl-3'>
                   <div class="form-group mb-3 mb-xl-0">
@@ -164,18 +166,11 @@
             @if($approvers && optional(auth()->user()->employee)->location !== 'Lubao Office')
             <div class="mb-3">
             @php
-                $releasedNotPrintedCount = released_unprinted_iur_count(auth()->id());
-
                 $printedUnreleasedCount = printed_unreleased_iur_count(auth()->id());
             @endphp
               <label>
                   <button class="btn btn-primary border btn-sm" onclick="window.open('/batch-print-form', '_blank')">
                       <i class="bi bi-person-badge"></i> Print ID
-                    <!-- @if ($releasedNotPrintedCount > 0) -->
-                    <!--     <span class="badge badge-warning ml-1"> -->
-                    <!--         {{ $releasedNotPrintedCount }} -->
-                    <!--     </span> -->
-                    <!-- @endif -->
                     @if ($printedUnreleasedCount > 0)
                         <span class="badge badge-warning ml-1">
                             {{ $printedUnreleasedCount }}
@@ -187,9 +182,32 @@
             </div>
             @endif 
 
+            <form method="get" class="d-flex flex-wrap align-items-end mb-3" style="gap: 12px;">
+              @if ($from)
+                <input type="hidden" name="from" value="{{ $from }}">
+              @endif
+              @if ($to)
+                <input type="hidden" name="to" value="{{ $to }}">
+              @endif
+              <input type="hidden" name="status" value="{{ $status }}">
+
+              <div class="form-group mb-0 w-100" style="max-width: 320px;">
+                <label for="iur-search" class="mb-1">Search:</label>
+                <input id="iur-search" type="search" name="search" value="{{ $search }}"
+                  class="form-control form-control-sm" placeholder="Search Reference No. / Employee">
+              </div>
+              <div class="form-group mb-0 ml-auto">
+                <label for="iur-per-page" class="mb-1">Per page</label>
+                <select id="iur-per-page" name="per_page" class="form-control form-control-sm" onchange="this.form.submit()">
+                  @foreach ([20, 50, 70] as $pageSize)
+                    <option value="{{ $pageSize }}" {{ $perPage === $pageSize ? 'selected' : '' }}>{{ $pageSize }}</option>
+                  @endforeach
+                </select>
+              </div>
+            </form>
+
             @php
               $currentApproverLocation = optional(auth()->user()->employee)->location;
-
               $canManageIurRequest = function ($iur) use ($approvers, $currentApproverLocation) {
                 if (!$approvers) {
                   return false;
@@ -213,14 +231,14 @@
 
             {{-- Results Table --}}
             <div class="table-responsive">
-              <table class="table table-hover table-bordered tablewithSearch">
+              <table class="table table-hover table-bordered">
                 <thead>
                   <tr>
                     <th>Action</th>
                     <th>IUR Reference No.</th>
                     <th>Old Reference No.</th>
                     <th>Items</th>
-                    @if ($iurs->contains(fn($i) => $i->accountabilities->count() > 0))
+                    @if ($hasAccountabilities)
                       <th>Signed</th>
                     @endif
                     <th>Employee Name</th>
@@ -231,7 +249,7 @@
                   </tr>
                 </thead>
                 <tbody>
-                  @foreach ($iurs as $form_approval)
+                  @forelse ($iurs as $form_approval)
                   @php $canManageCurrentIur = $canManageIurRequest($form_approval); @endphp
                   <tr>
                     <td align="center" id="tdActionId{{ $form_approval->id }}" data-id="{{ $form_approval->id }}">
@@ -306,7 +324,7 @@
                           </div>
                       @endif
                     </td>
-                    @if ($iurs->contains(fn($i) => $i->accountabilities->count() > 0))
+                    @if ($hasAccountabilities)
                     <td style="font-size: 10px; line-height: 1.6; white-space: nowrap;">
                       @forelse($form_approval->accountabilities as $acc)
                       <div style="display:flex; justify-content:space-between; align-items: center;">
@@ -364,9 +382,23 @@
                       @endif
                     </td>
                   </tr>
-                  @endforeach
+                  @empty
+                  <tr><td colspan="{{ $hasAccountabilities ? 10 : 9 }}" class="text-center">No matching requests found.</td></tr>
+                  @endforelse
                 </tbody>
               </table>
+            </div>
+            <div class="d-flex flex-wrap justify-content-between align-items-center mt-3">
+              <p class="mb-2 text-muted">
+                @if ($iurs->count())
+                  Showing {{ $iurs->firstItem() }}–{{ $iurs->lastItem() }} of {{ $iurs->total() }} requests
+                @elseif ($iurs->total())
+                  No requests on this page. Select another page below.
+                @else
+                  No requests to show
+                @endif
+              </p>
+              {{ $iurs->links() }}
             </div>
           </div>
         </div>
@@ -494,6 +526,7 @@
   });
 </script>
 
+@php $iurSharedScriptsLoaded = false; @endphp
 @foreach ($iurs as $form_approval)
   @php $canManageCurrentIur = $canManageIurRequest($form_approval); @endphp
   @if($canManageCurrentIur && $form_approval->user)
@@ -501,7 +534,7 @@
     @include('for-approval.remarks.iur_declined_remarks', ['form_approval' => $form_approval])
     @include('for-approval.remarks.iur_partial_remarks', ['form_approval' => $form_approval])
     @include('for-approval.remarks.iur_received_remarks', ['form_approval' => $form_approval])
-    @include('for-approval.remarks.iur_signature_modal', ['form_approval' => $form_approval])
+    @include('for-approval.remarks.iur_signature_modal', ['form_approval' => $form_approval, 'loadSignaturePad' => !$iurSharedScriptsLoaded])
     @include('for-approval.remarks.iur_release_modal', ['form_approval' => $form_approval])
   @endif
     @include('for-approval.view-iur', [
@@ -509,7 +542,10 @@
       'canManageCurrentIur' => $canManageCurrentIur,
     ])
   @if($canManageCurrentIur && $form_approval->user)
-    @include('for-approval.print-accountability-iur')
+    @if (!$iurSharedScriptsLoaded)
+      @include('for-approval.print-accountability-iur')
+      @php $iurSharedScriptsLoaded = true; @endphp
+    @endif
   @endif
 @endforeach
 

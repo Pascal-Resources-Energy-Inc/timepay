@@ -238,7 +238,7 @@
                         <div class="d-flex flex-wrap" style="gap: 10px;">
                         @foreach($uniformConditionProofs as $proofPath)
                         <a href="{{ asset($proofPath) }}" target="_blank" rel="noopener noreferrer" class="d-inline-block">
-                            <img src="{{ asset($proofPath) }}"
+                            <img src="{{ asset($proofPath) }}" loading="lazy"
                                 alt="Current uniform condition proof"
                                 style="width:100px; height:100px; object-fit:cover; border:1px solid #dee2e6; border-radius:6px;">
                         </a>

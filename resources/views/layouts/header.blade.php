@@ -548,6 +548,17 @@
                     </li>
                     @endif
 
+                    @if (
+                        auth()->user() 
+                        && \App\ApproverSetting::where('user_id', auth()->id())
+                            ->where('type_of_form', 'ada')
+                            ->whereIn('access_type', ['viewer', 'approver'])
+                            ->where('status', 'Active')
+                            ->exists()
+                    )
+                        test
+                    @endif
+
                     @if(count(auth()->user()->employee->as_resign) > 0)
                     <li class="nav-item">
                         <hr>
@@ -763,12 +774,12 @@
                     @endphp
 
                     @if (auth()->user()->role == 'Admin' || checkUserPrivilege('tds', auth()->user()->id) == 'yes' || $hasViewPriv)
-                    <li class="nav-item @if ($header == 'adStoreVisit') active @endif ">
-                        <a class="nav-link" href="{{ route('ad-store-visit-reports.index') }}" onclick='show()'>
-                            <i class="ti-location-pin menu-icon"></i>
-                            <span class="menu-title">AD Store Visit</span>
-                        </a>
-                    </li>
+                    <!-- <li class="nav-item @if ($header == 'adStoreVisit') active @endif "> -->
+                    <!--     <a class="nav-link" href="{{ route('ad-store-visit-reports.index') }}" onclick='show()'> -->
+                    <!--         <i class="ti-location-pin menu-icon"></i> -->
+                    <!--         <span class="menu-title">AD Store Visit</span> -->
+                    <!--     </a> -->
+                    <!-- </li> -->
                     @endif
 
                     @if (auth()->user()->role == 'Admin' || checkUserPrivilege('tds_records', auth()->user()->id) == 'yes')

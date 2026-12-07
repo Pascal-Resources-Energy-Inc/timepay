@@ -2388,7 +2388,54 @@ class FormApprovalController extends Controller
             $query->where('status', $filter_status);
         }
 
-        $iurs = $query->orderBy('created_at', 'DESC')->get();
+        // Keep the Signed column consistent across pages of the selected filter.
+        $hasAccountabilities = (clone $query)->whereHas('accountabilities')->exists();
+
+        $search = trim((string) $request->input('search', ''));
+        if ($search !== '') {
+            foreach (preg_split('/\s+/', $search) as $term) {
+                $query->where(function ($matches) use ($term) {
+                    $like = '%' . $term . '%';
+                    foreach (['iur_reference', 'legacy_reference', 'legacy_first', 'legacy_last', 'legacy_designation', 'type', 'work_location', 'notes', 'status'] as $column) {
+                        $matches->orWhere($column, 'like', $like);
+                    }
+                    $matches->orWhereHas('user', function ($employee) use ($like) {
+                        $employee->where('first_name', 'like', $like)
+                            ->orWhere('last_name', 'like', $like)
+                            ->orWhere('position', 'like', $like)
+                            ->orWhere('location', 'like', $like)
+                            ->orWhereHas('department', function ($department) use ($like) {
+                                $department->where('name', 'like', $like);
+                            });
+                    })->orWhereHas('accountabilities', function ($accountability) use ($like) {
+                        $accountability->where('accountability_ref', 'like', $like);
+                    });
+                    foreach (['white' => 'white_qty', 'black' => 'black_qty', 'polo' => 'collar_qty', 'prod' => 'prod_qty'] as $label => $column) {
+                        if (stripos($label, $term) !== false) {
+                            $matches->orWhere($column, '>', 0);
+                        }
+                    }
+                    if (stripos('ID', $term) !== false) {
+                        $matches->orWhereIn('request_for', ['ID', 'Both']);
+                    }
+                });
+            }
+        }
+
+        $sorts = [
+            'newest' => ['created_at', 'desc'],
+            'oldest' => ['created_at', 'asc'],
+            'reference' => ['iur_reference', 'asc'],
+            'status' => ['status', 'asc'],
+        ];
+        $sort = $request->input('sort', 'newest');
+        if (!isset($sorts[$sort])) {
+            $sort = 'newest';
+        }
+        $iurs = $query->orderBy($sorts[$sort][0], $sorts[$sort][1])
+            ->orderBy('id', $sorts[$sort][1])
+            ->paginate(25)
+            ->appends($request->except('page'));
 
         $iurAllQuery = IUR::query();
 
@@ -2400,16 +2447,16 @@ class FormApprovalController extends Controller
             $iurAllQuery->whereDate('created_at', '<=', $to_date);
         }
 
-        $iur_all = $iurAllQuery->get();
+        // Count in the database instead of loading every request into memory.
+        $statusCounts = $iurAllQuery->selectRaw('status, COUNT(*) as total')
+            ->groupBy('status')
+            ->pluck('total', 'status');
 
-        // cards count
-        $pendingCount = $iur_all->where('status', 'Pending')->count();
-        $partialReceiveCount = $iur_all->where('status', 'Partial')->count();
-        $processingCount = $iur_all->where('status', 'Processing')->count();
-        $receivedCount = $iur_all->where('status', 'Released')->count();
-        $declinedCount = $iur_all
-            ->whereIn('status', ['Declined', 'Cancelled'])
-            ->count();
+        $pendingCount = $statusCounts->get('Pending', 0);
+        $partialReceiveCount = $statusCounts->get('Partial', 0);
+        $processingCount = $statusCounts->get('Processing', 0);
+        $receivedCount = $statusCounts->get('Released', 0);
+        $declinedCount = $statusCounts->get('Declined', 0) + $statusCounts->get('Cancelled', 0);
 
         return view('for-approval.iur_approval', [
             'header' => 'for-approval',
@@ -2422,6 +2469,9 @@ class FormApprovalController extends Controller
             'from' => $from_date,
             'to' => $to_date,
             'status' => $filter_status,
+            'search' => $search,
+            'sort' => $sort,
+            'hasAccountabilities' => $hasAccountabilities,
             'approvers' => $approvers
         ]);
     }

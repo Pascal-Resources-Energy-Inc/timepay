@@ -165,6 +165,7 @@
                                                     @if ($form_approval->id_picture)
                                                         <img
                                                             src="{{ asset($form_approval->id_picture) }}"
+                                                            loading="lazy"
                                                             alt="{{ $form_approval->user->first_name }} {{ $form_approval->user->last_name }}"
                                                             style="width:100%; height:100%; object-fit:cover;"
                                                         >

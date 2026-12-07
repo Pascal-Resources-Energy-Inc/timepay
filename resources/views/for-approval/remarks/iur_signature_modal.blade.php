@@ -1,4 +1,6 @@
+@if ($loadSignaturePad ?? true)
 <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.7/dist/signature_pad.umd.min.js"></script>
+@endif
 
 <div class="modal fade" id="iur-signature-modal-{{ $form_approval->id }}" tabindex="-1" role="dialog" aria-labelledby="signatureModal" aria-hidden="true">
     <div class="modal-dialog" role="document">
@@ -61,7 +63,7 @@
                     @if($form_approval->e_signature)
                     <div id="existing-signature-{{ $form_approval->id }}" class="mb-3">
                         <p class="text-muted">Current signature:</p>
-                        <img src="{{ asset($form_approval->e_signature) }}" style="max-width:300px; border:1px solid #ddd; padding:10px; background:#fff;">
+                        <img src="{{ asset($form_approval->e_signature) }}" loading="lazy" style="max-width:300px; border:1px solid #ddd; padding:10px; background:#fff;">
                         <hr>
                         <p class="text-muted">Draw new signature below to replace:</p>
                     </div>

@@ -150,7 +150,7 @@ class EmployeeController extends Controller
 
         $entries = $request->get('entries', 10);
         $employees = Employee::select('id','user_id','employee_number','first_name','last_name','department_id','company_id','immediate_sup','classification','status', 'employee_code','avatar', 'location')
-                                ->with('department', 'immediate_sup_data', 'user_info', 'company','classification_info')
+                                ->with('department', 'immediate_sup_data', 'company','classification_info')
                                 ->when($search,function($q) use($search){
                                     $q->where(function($w) use($search){
                                         $w->where('first_name', 'like' , '%' .  $search . '%')->orWhere('last_name', 'like' , '%' .  $search . '%')
@@ -208,25 +208,6 @@ class EmployeeController extends Controller
                                 ->whereIn('company_id',$allowed_companies)
                                 ->where('status','Active')
                                 ->count();
-
-        if($company){
-
-            $department_companies = Employee::when($company,function($q) use($company){
-                                                $q->where('company_id',$company);
-                                            })
-                                            ->groupBy('department_id')
-                                            ->pluck('department_id')
-                                            ->toArray();
-
-            $departments = Department::whereIn('id',$department_companies)->where('status','1')
-                                        ->orderBy('name')
-                                        ->get();
-
-        }else{
-            $departments = Department::where('status','1')
-                                        ->orderBy('name')
-                                        ->get();
-        }
 
         $schedules = Schedule::get();
         $banks = Bank::get();

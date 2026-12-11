@@ -769,7 +769,7 @@
                                             <td>{{$employee->user_id}}</td>
                                             <td>
                                                 <div class="employee-person">
-                                                    <img class="employee-table-avatar" src="{{URL::asset($employee->avatar)}}" alt="" onerror="this.src='{{URL::asset('/images/no_image.png')}}';">
+                                                    <img class="employee-table-avatar" src="{{URL::asset($employee->avatar)}}" loading="lazy" onerror="this.src='{{URL::asset('/images/no_image.png')}}';">
                                                     <span class="employee-person-name">{{$employee->last_name}}, {{$employee->first_name}}</span>
                                                 </div>
                                             </td>
@@ -780,7 +780,7 @@
                                             <td>
                                                 @if($employee->immediate_sup_data)
                                                     <div class="employee-person">
-                                                        <img class="employee-table-avatar" src="{{URL::asset($employee->immediate_sup_data->employee->avatar)}}" alt="" onerror="this.src='{{URL::asset('/images/no_image.png')}}';">
+                                                        <img class="employee-table-avatar" src="{{URL::asset($employee->immediate_sup_data->employee->avatar)}}" loading="lazy" onerror="this.src='{{URL::asset('/images/no_image.png')}}';">
                                                         <span class="employee-person-name">{{$employee->immediate_sup_data->name}}</span>
                                                     </div>
                                                 @else

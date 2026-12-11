@@ -11,7 +11,7 @@
                 <div class="form-group row">
                 <div class='col-md-2'>Approver </div>
                 <div class='col-md-9'>
-                    {{ $mta->approverMta->user->name }}
+                    {{ $mta->approverMta->user->name ?? 'N/A' }}
                 </div>
                 </div>
                 <div class="form-group row">

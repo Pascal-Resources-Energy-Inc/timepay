@@ -128,19 +128,12 @@ class EmployeeMtaController extends Controller
         $this->validate($request, [
             'mta_date' => 'required|date',
             'work_location' => 'required|string',
-            'liters_loaded' => 'required|numeric',
-            'petron_price' => 'required|numeric',
+            'liters_loaded' => 'required|numeric|min:0|max:3',
+            'petron_price' => 'required|numeric|',
             'sales_invoice_number' => 'required|string',
             'notes' => 'required|string',
         ]);
 
-        // ✅ DUPLICATE CHECK
-        // $duplicate = EmployeeMta::where('user_id', Auth::id())
-        //     ->where('status', '!=', 'Cancelled') 
-        //     ->where('status', '!=', 'Disapproved')
-        //     ->where('payment_status', '!=', 'Disapproved')
-        //     ->whereDate('mta_date', $request->mta_date)
-        //     ->exists();
         $duplicate = EmployeeMta::where('user_id', Auth::id())
                 ->whereNotIn('status', ['Cancelled', 'Disapproved'])
                 ->where('payment_status', '!=', 'Disapproved')
@@ -292,14 +285,18 @@ class EmployeeMtaController extends Controller
      */
     public function update(Request $request, $id)
     {
+        $this->validate($request, [
+            'liters_loaded' => 'required|numeric|min:0|max:3',
+            'petron_price' => 'required|numeric',
+        ]);
+
         $edit_mta = EmployeeMta::findOrFail($id);
         // $edit_mta->user_id = Auth::user()->id;
         $edit_mta->mta_date = $request->mta_date;
         $edit_mta->work_location = $request->work_location;
         $edit_mta->liters_loaded = $request->liters_loaded;
         $edit_mta->petron_price = $request->petron_price;
-        $edit_mta->mta_amount = $request->mta_amount;
-        // $edit_mta->mta_amount = floatval(preg_replace('/[^0-9.]/', '', $request->liters_loaded)) * floatval($request->petron_price);
+        $edit_mta->mta_amount = round((float) $request->liters_loaded * (float) $request->petron_price, 2);
         $edit_mta->sales_invoice_number = $request->sales_invoice_number;
         $edit_mta->notes = $request->notes;
 

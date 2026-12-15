@@ -399,10 +399,12 @@
   });
 </script>
 
-@foreach ($mtas as $mta)
-  @include('for-approval.remarks.mta_approved_remarks')
-  @include('for-approval.remarks.mta_declined_remarks')
-  @include('for-approval.remarks.view-mta')
-@endforeach
-
+<div id="mta-modals">
+  @foreach ($mtas as $mta)
+    @include('for-approval.remarks.mta_approved_remarks')
+    @include('for-approval.remarks.mta_declined_remarks')
+    @include('for-approval.remarks.view-mta')
+  @endforeach
+</div>
+@include('forms.mta.modal_assets')
 @endsection

@@ -253,16 +253,31 @@
 
     <hr class="my-2">
     @if($canManageCurrentIur && $form_approval->status == 'Pending')
+        @php
+            $iurLimitsByLocation = [
+                'HO' => ['prod_qty' => 0, 'white_qty' => 1, 'black_qty' => 1, 'collar_qty' => 2],
+                'Plant' => ['prod_qty' => 5, 'white_qty' => 1, 'black_qty' => 0, 'collar_qty' => 0],
+                'Guinobatan Warehouse / Lubao Office' => ['prod_qty' => 0, 'white_qty' => 1, 'black_qty' => 1, 'collar_qty' => 3],
+                'Field' => ['prod_qty' => 0, 'white_qty' => 0, 'black_qty' => 3, 'collar_qty' => 3],
+            ];
+            $iurLocation = trim((string) $form_approval->work_location);
+            $iurQtyLimits = $iurLimitsByLocation[$iurLocation === 'Head Office' ? 'HO' : $iurLocation] ?? [
+                'prod_qty' => $form_approval->prod_qty,
+                'white_qty' => $form_approval->white_qty,
+                'black_qty' => $form_approval->black_qty,
+                'collar_qty' => $form_approval->collar_qty,
+            ];
+        @endphp
         <small class="text-muted fw-bold">Uniform Items</small>
         <div class="uniform-qty-grid mt-2 {{ $form_approval->prod_qty > 0 ? 'prod-visible' : '' }}">
             @if($form_approval->prod_qty > 0)
             <div class="qty-item">
-                <small class="qty-label">Prod Shirt</small>
+                <small class="qty-label">Prod Shirt (max {{ $iurQtyLimits['prod_qty'] }})</small>
                 <div class="input-group input-group-sm qty-prod">
                     <div class="input-group-prepend">
                         <button type="button" class="btn btn-outline-secondary btn-sm qty-minus">-</button>
                     </div>
-                    <input type="number" name="prod_qty" class="form-control text-center qty-input border-0 fw-bold" min="0" max="{{ $form_approval->prod_qty }}" value="{{ $form_approval->prod_qty }}">
+                    <input type="number" name="prod_qty" class="form-control text-center qty-input border-0 fw-bold" min="0" max="{{ $iurQtyLimits['prod_qty'] }}" value="{{ $form_approval->prod_qty }}">
                     <div class="input-group-append">
                         <button type="button" class="btn btn-outline-secondary btn-sm qty-plus">+</button>
                     </div>
@@ -272,12 +287,12 @@
 
             @if($form_approval->white_qty > 0)
             <div class="qty-item">
-                <small class="qty-label">White</small>
+                <small class="qty-label">White (max {{ $iurQtyLimits['white_qty'] }})</small>
                 <div class="input-group input-group-sm qty-white">
                     <div class="input-group-prepend">
                         <button type="button" class="btn btn-outline-secondary btn-sm qty-minus">-</button>
                     </div>
-                    <input type="number" name="white_qty" class="form-control text-center qty-input fw-bold" min="0" max="{{ $form_approval->white_qty }}" value="{{ $form_approval->white_qty }}">
+                    <input type="number" name="white_qty" class="form-control text-center qty-input fw-bold" min="0" max="{{ $iurQtyLimits['white_qty'] }}" value="{{ $form_approval->white_qty }}">
                     <div class="input-group-append">
                         <button type="button" class="btn btn-outline-secondary btn-sm qty-plus">+</button>
                     </div>
@@ -287,12 +302,12 @@
 
             @if($form_approval->black_qty > 0)
             <div class="qty-item">
-                <small class="qty-label">Black</small>
+                <small class="qty-label">Black (max {{ $iurQtyLimits['black_qty'] }})</small>
                 <div class="input-group input-group-sm qty-black">
                     <div class="input-group-prepend">
                         <button type="button" class="btn btn-outline-secondary btn-sm qty-minus">-</button>
                     </div>
-                    <input type="number" name="black_qty" class="form-control text-center qty-input border-0 fw-bold" min="0" max="{{ $form_approval->black_qty }}" value="{{ $form_approval->black_qty }}">
+                    <input type="number" name="black_qty" class="form-control text-center qty-input border-0 fw-bold" min="0" max="{{ $iurQtyLimits['black_qty'] }}" value="{{ $form_approval->black_qty }}">
                     <div class="input-group-append">
                         <button type="button" class="btn btn-outline-secondary btn-sm qty-plus">+</button>
                     </div>
@@ -302,12 +317,12 @@
 
             @if ($form_approval->collar_qty > 0)
             <div class="qty-item">
-                <small class="qty-label">Polo</small>
+                <small class="qty-label">Polo (max {{ $iurQtyLimits['collar_qty'] }})</small>
                 <div class="input-group input-group-sm qty-collar">
                     <div class="input-group-prepend">
                         <button type="button" class="btn btn-outline-secondary btn-sm qty-minus">-</button>
                     </div>
-                    <input type="number" name="collar_qty" class="form-control text-center qty-input border-0 fw-bold" min="0" max="{{ $form_approval->collar_qty }}" value="{{ $form_approval->collar_qty }}">
+                    <input type="number" name="collar_qty" class="form-control text-center qty-input border-0 fw-bold" min="0" max="{{ $iurQtyLimits['collar_qty'] }}" value="{{ $form_approval->collar_qty }}">
                     <div class="input-group-append">
                         <button type="button" class="btn btn-outline-secondary btn-sm qty-plus">+</button>
                     </div>
@@ -736,7 +751,7 @@ if (typeof window._iurQtyInit === 'undefined') {
 
         if (val < max) {
             input.val(val + 1);
-            zeroQuantityWarning(input.closest('form'));
+            updateIurQuantityControls(input.closest('form'));
         }
     });
 
@@ -747,17 +762,17 @@ if (typeof window._iurQtyInit === 'undefined') {
 
         if (val > min) {
             input.val(val - 1);
-            zeroQuantityWarning(input.closest('form'));
+            updateIurQuantityControls(input.closest('form'));
         }
     });
 
     $(document).on('input change', '.qty-input', function() {
-        zeroQuantityWarning($(this).closest('form'));
+        updateIurQuantityControls($(this).closest('form'));
     });
 
     $(function() {
         $('form[id^="processIurForm-"]').each(function() {
-            zeroQuantityWarning($(this));
+            updateIurQuantityControls($(this));
         });
     });
 }
@@ -774,12 +789,14 @@ function _parseAccNotes(raw) {
     return { type: '', detail: raw };
 }
 
-function zeroQuantityWarning(form) {
+function updateIurQuantityControls(form) {
     let total = 0;
     let warning = form.find('.uniform-zero-warning');
 
     form.find('.qty-input').each(function() {
-        total += parseInt($(this).val(), 10) || 0;
+        const quantity = parseInt(this.value, 10) || 0;
+        total += quantity;
+        $(this).closest('.input-group').find('.qty-plus').prop('disabled', quantity >= Number(this.max));
     });
 
     warning.toggleClass('d-none', total !== 0);

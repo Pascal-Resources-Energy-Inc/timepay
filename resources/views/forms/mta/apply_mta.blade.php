@@ -1,146 +1,108 @@
-<!-- Modal -->
-<div class="modal fade" id="mtac" tabindex="-1" role="dialog" aria-labelledby="mtadata" aria-hidden="true">
-  <div class="modal-dialog modal-lg" role="document">
-    <div class="modal-content">
-      <div class="modal-header">
-        <h5 class="modal-title" id="mtadata">Apply Monetized Transportation Allowance</h5>
-        <button type="button" class="close" data-dismiss="modal" aria-label="Close">
-          <span aria-hidden="true">&times;</span>
-        </button>
-      </div>
-			<form method='POST' action='new-mta' onsubmit="show()"  enctype="multipart/form-data">
-        @csrf      
-        <div class="modal-body modal-mta">
-          {{-- <div class="form-group row">
-            <div class='col-md-2'>Approver</div>
-            <div class='col-md-9'>
-              @foreach($all_approvers as $approvers)
-                {{$approvers->approver_info->name}}<br>
+@php
+  $isEdit = isset($editingMta);
+  $modalId = $isEdit ? 'edit_mta' . $editingMta->id : 'mtac';
+  $titleId = $isEdit ? $modalId . '-title' : 'mtadata';
+  $prefix = $isEdit ? $modalId : 'mta';
+  $initialAmount = $isEdit ? (float) $editingMta->liters_loaded * (float) $editingMta->petron_price : 0;
+  $locations = [
+      'Region 1-3', 'Region 4', 'Region 5', 'Region 6 - Panay Island',
+      'Region 8 - Bohol', 'Region 18 - Negros Island Region', 'MDS - All Area',
+  ];
+@endphp
+<div class="modal fade mta-request" id="{{ $modalId }}" tabindex="-1" role="dialog" aria-labelledby="{{ $titleId }}" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered modal-dialog-scrollable" role="document">
+    <form class="modal-content border-0" method="POST" action="{{ $isEdit ? 'edit-mta/' . $editingMta->id : 'new-mta' }}"
+          enctype="multipart/form-data" onsubmit="show()">
+      @csrf
+      @include('forms.mta.modal_header', [
+        'modalTitle' => $isEdit ? 'Edit Monetized Transportation Allowance' : 'Monetized Transportation Allowance',
+        'reference' => $editingMta->mta_reference ?? null,
+      ])
+
+      <div class="modal-body">
+        <div class="mta-fields">
+          <div>
+            <label for="{{ $prefix }}-transaction-date">Transaction date <span class="text-danger">*</span></label>
+            <input type="date" id="{{ $prefix }}-transaction-date" name="mta_date" class="form-control" required
+                   @if ($isEdit) min="{{ date('Y-m-d', strtotime('-20 days')) }}" value="{{ $editingMta->mta_date }}" @endif>
+          </div>
+          <div>
+            <label for="{{ $prefix }}-work-location">Work location <span class="text-danger">*</span></label>
+            <select id="{{ $prefix }}-work-location" name="work_location" class="custom-select" required>
+              <option value="">Select work location</option>
+              @foreach ($locations as $location)
+                <option value="{{ $location }}" @if ($isEdit && $editingMta->work_location === $location) selected @endif>{{ $location }}</option>
               @endforeach
-            </div>
-          </div> --}}
-          <div class="form-group row">
-            <div class='col-md-12'>Monetized Transportation Allowance Form | HRD-TAD-FOR-008-000</div>
+            </select>
           </div>
-          <div class="form-group row">
-            <div class='col-md-2'>Transaction Date</div>
-            <div class='col-md-4 mb-2'>
-              <input type="date" name='mta_date' class="form-control" required>
-            </div>
-            <div class='col-md-2'>Work Location</div>
-            <div class='col-md-4'>
-              <select data-placeholder="Select Work Location" class="form-control form-control-sm required js-example-basic-single" style='width:100%;' id="work_location" name='work_location' required>
-                <option value="">-- Select Work Location --</option>
-                <option value="Region 1-3">Region 1-3</option>                                    
-                <option value="Region 4">Region 4</option>
-                <option value="Region 5">Region 5</option>
-                <option value="Region 6 - Panay Island">Region 6 - Panay Island</option>
-                <option value="Region 8 - Bohol">Region 8 - Bohol</option>
-                <option value="Region 18 - Negros Island Region">Region 18 - Negros Island Region</option>
-                <option value="MDS - All Area">MDS - All Area</option>
-              </select>
-            </div>            
-          </div>     
-          <div class="form-group row">
-            <div class='col-md-2'>Liters Loaded</div>
-            <div class='col-md-4'>
-              <select data-placeholder="Select Liters Loaded" class="form-control form-control-sm required js-example-basic-single liters_loaded" style='width:100%;' id="liters_loaded" name='liters_loaded' required>
-                <option value="">-- Select Liters Loaded --</option>
-                <option value="1">1 ltr</option>
-                <option value="2">2 ltrs</option>
-                <option value="3">3 ltrs</option>
-              </select>
-            </div>
-            <div class='col-md-2'>Petron Price per Liter</div>
-            <div class='col-md-4 mb-2'>
-              <input type="number" step="0.01" name='petron_price' id="petron_price" class="form-control petron_price" placeholder="Enter price per liter" required>
-            </div>   
-          </div>    
-          <div class="form-group row">
-            <div class='col-md-2'>MTA Amount</div>
-            <div class='col-md-4 mb-2'>
-              <input type="number" step="0.01" name='mta_amount' id="mta_amount" class="form-control" placeholder="Computed automatically" readonly required>
-            </div>  
-            <div class='col-md-2'>Sales Invoice Number</div>
-            <div class='col-md-4 mb-2'>
-              <input type="text" name='sales_invoice_number' class="form-control" placeholder="Enter sales invoice number" required>
-            </div>   
-          </div>  
-          <div class="form-group row">
-            <div class='col-md-2'>Duty Notes</div>
-            <div class='col-md-10'>
-              <textarea name='notes' class="form-control" rows='4' placeholder="Field duty at Brgy XXX, and XXXX." required></textarea>
-            </div>
-          </div>
-          <div class="form-group row">
-            <div class='col-md-2'>Upload Receipt Picture</div>
-            <div class='col-md-10'>
-              <input type="file" name="attachment" class="form-control" placeholder="Upload Supporting Documents" required>
-            </div>
-          </div>
-          <div class="modal-footer footer-mta">
-            <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
-            <button name="btnDtr" type="submit" class="btn btn-primary">Save</button>
+          <div class="mta-wide">
+            <label for="{{ $prefix }}-duty-notes">Duty notes <span class="text-danger">*</span></label>
+            <textarea id="{{ $prefix }}-duty-notes" name="notes" class="form-control" rows="2"
+                      placeholder="Field duty at Brgy XXX, and XXXX." required>{{ $editingMta->notes ?? '' }}</textarea>
           </div>
         </div>
-      </form> 
-    </div>    
+
+        <div class="mta-fields">
+          <div>
+            <label for="{{ $prefix }}-liters">Liters loaded <span class="text-danger">*</span></label>
+            <input type="number" id="{{ $prefix }}-liters" name="liters_loaded" class="form-control" inputmode="decimal"
+                   min="0" max="3" step="any" placeholder="e.g. 2.5 (max 3 L)" value="{{ $editingMta->liters_loaded ?? '' }}" required>
+            <div class="invalid-feedback" role="alert">Enter a value from 0 to 3 liters.</div>
+          </div>
+          <div>
+            <label for="{{ $prefix }}-price">Petron price per liter <span class="text-danger">*</span></label>
+            <div class="mta-price">
+              <span aria-hidden="true">&#8369;</span>
+              <input type="number" id="{{ $prefix }}-price" name="petron_price" class="form-control" inputmode="decimal"
+                     step="0.01" placeholder="0.00" value="{{ $editingMta->petron_price ?? '' }}" required>
+            </div>
+          </div>
+          <div>
+            <label for="{{ $prefix }}-invoice">Sales invoice number <span class="text-danger">*</span></label>
+            <input type="text" id="{{ $prefix }}-invoice" name="sales_invoice_number" class="form-control"
+                   placeholder="Enter the number on the receipt" value="{{ $editingMta->sales_invoice_number ?? '' }}" required>
+          </div>
+          <div>
+            <label for="{{ $prefix }}-receipt">
+              @if ($isEdit)
+                {{ $editingMta->attachment ? 'Replace receipt' : 'Receipt photo' }} <span class="mta-muted">(optional)</span>
+              @else
+                Receipt photo <span class="text-danger">*</span>
+              @endif
+            </label>
+            <input type="file" id="{{ $prefix }}-receipt" name="attachment" class="form-control" @if (!$isEdit) required @endif>
+          </div>
+        </div>
+
+        @if ($isEdit)
+          <dl class="mta-fields">
+            <div>
+              <dt>Approver</dt>
+              <dd>{{ $editingMta->approverMta->user->name ?? '-' }}</dd>
+            </div>
+            <div>
+              <dt>Current receipt</dt>
+              <dd>@include('forms.mta.receipt', ['attachment' => $editingMta->attachment])</dd>
+            </div>
+          </dl>
+        @endif
+      </div>
+
+      <div class="modal-footer">
+        <div class="mta-total">
+          <label for="{{ $prefix }}-total">MTA amount</label>
+          <output id="{{ $prefix }}-total" for="{{ $prefix }}-liters {{ $prefix }}-price" aria-live="polite">&#8369;{{ number_format($initialAmount, 2) }}</output>
+          @if (!$isEdit)
+            <input type="hidden" name="mta_amount">
+          @endif
+        </div>
+        <button type="button" class="btn mta-cancel" data-dismiss="modal">Cancel</button>
+        @if ($isEdit)
+          <button type="submit" class="btn btn-primary" @if (auth()->user()->employee->immediate_sup_data == null) disabled @endif>Save changes</button>
+        @else
+          <button type="submit" name="btnDtr" class="btn btn-primary">Submit request</button>
+        @endif
+      </div>
+    </form>
   </div>
 </div>
-
-<style>
-  .modal-mta {
-    padding: 20px 25px 5px 25px !important;
-  }
-  .footer-mta {
-    padding: 15px 0px !important;
-  }
-</style>
-
-<script>
-$(document).ready(function() {
-  function computeMtaAmount() {
-    let litersValue = $('.liters_loaded').val();
-    let priceValue = $('.petron_price').val();
-    
-    let liters = parseFloat(litersValue) || 0;
-    let price = parseFloat(priceValue) || 0;
-    
-    console.log('Computing MTA: litersValue="' + litersValue + '", priceValue="' + priceValue + '", liters=' + liters + ', price=' + price);
-    
-    if (liters > 0 && price > 0) {
-      let amount = (liters * price).toFixed(2);
-      $('#mta_amount').val(amount);
-      console.log('MTA Amount set to: ' + amount);
-    } else {
-      $('#mta_amount').val('');
-    }
-  }
-  
-  $('#mtac').on('shown.bs.modal', function() {
-    $('.liters_loaded, #work_location').select2({
-      dropdownParent: $('#mtac'),
-      width: '100%'
-    });
-    $('#mtac form')[0].reset();
-    $('.liters_loaded').val(null).trigger('change');
-    $('#work_location').val(null).trigger('change');
-    $('#mta_amount').val('');
-  });
-  
-  $('.liters_loaded').on('change select2:select select2:close select2:opening', function() {
-    console.log('liters_loaded event fired, value:', $(this).val());
-    setTimeout(computeMtaAmount, 100); 
-  });
-  
-  $('.petron_price').on('input change keyup blur', function() {
-    console.log('petron_price event fired, value:', $(this).val());
-    computeMtaAmount();
-  });
-  
-  $('#mtac form').on('submit', function() {
-    computeMtaAmount();
-  });
-  
-});
-</script>

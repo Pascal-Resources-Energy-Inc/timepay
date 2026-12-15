@@ -462,12 +462,14 @@
   });
 </script>
 
-@foreach ($mtas as $mta)
-  @include('for-approval.remarks.mta_process_remarks')
-  @include('for-approval.remarks.mta_processed_remarks')
-  @include('for-approval.remarks.disapprove_processed_remarks')
-  @include('forms.mta.edit')
-  @include('for-approval.remarks.view-mta')
-@endforeach
-
+<div id="mta-modals">
+  @foreach ($mtas as $mta)
+    @include('for-approval.remarks.mta_process_remarks')
+    @include('for-approval.remarks.mta_processed_remarks')
+    @include('for-approval.remarks.disapprove_processed_remarks')
+    @include('forms.mta.edit')
+    @include('for-approval.remarks.view-mta')
+  @endforeach
+</div>
+@include('forms.mta.modal_assets')
 @endsection

@@ -26,10 +26,6 @@
         Route::get('salary-history','EmployeeController@showsalary');
         //Users
         Route::get('account-setting', 'UserController@accountSetting');
-        Route::post('account-setting/ada-mailbox', 'AdaMailboxConnectionController@store')
-            ->name('ada.mailbox.store');
-        Route::delete('account-setting/ada-mailbox', 'AdaMailboxConnectionController@destroy')
-            ->name('ada.mailbox.destroy');
         Route::post('upload-avatar', 'UserController@uploadAvatar');
         Route::post('upload-signature', 'UserController@uploadSignature');
         Route::get('get-salary', 'UserController@get_salary');
@@ -113,34 +109,34 @@
         Route::get('/purchase/export', 'PurchaseController@export')->name('purchase.export');
 
         //TDS
-        Route::get('/tdsModule', 'TdsController@index')->name('tds.tdsModule');
-        Route::get('/tds/create', 'TdsController@create')->name('tds.create');
-        Route::post('/tds/store', 'TdsController@store')->name('tds.store');
-        Route::get('/tds/history', 'TdsController@history')->name('tds.history');
-        Route::get('/tds/export', 'TdsController@export')->name('tds.export');
-        Route::post('/tds/update-target', 'TdsController@updateSalesTarget')->name('tds.update-target');
-        Route::get('/tds/get-employee-target', 'TdsController@getEmployeeTarget')->name('tds.get-employee-target');
-        Route::get('/tds/get-all-users', 'TdsController@getAllUsers')->name('tds.get-all-users');
-        Route::get('/tds/activity-logs', 'TdsController@getActivityLogs')->name('tds.activity-logs');
-        Route::post('/tds/get-zipcode', 'TdsController@getZipCode')->name('get.zipcode');
+        Route::get('/tdsModule', 'TradeDevController@index')->name('tds.tdsModule');
+        Route::get('/tds/create', 'TradeDevController@create')->name('tds.create');
+        Route::post('/tds/store', 'TradeDevController@store')->name('tds.store');
+        Route::get('/tds/history', 'TradeDevController@history')->name('tds.history');
+        Route::get('/tds/export', 'TradeDevController@export')->name('tds.export');
+        Route::post('/tds/update-target', 'TradeDevController@updateSalesTarget')->name('tds.update-target');
+        Route::get('/tds/get-employee-target', 'TradeDevController@getEmployeeTarget')->name('tds.get-employee-target');
+        Route::get('/tds/get-all-users', 'TradeDevController@getAllUsers')->name('tds.get-all-users');
+        Route::get('/tds/activity-logs', 'TradeDevController@getActivityLogs')->name('tds.activity-logs');
+        Route::post('/tds/get-zipcode', 'TradeDevController@getZipCode')->name('get.zipcode');
 
-        Route::post('/geocode-location', 'TdsController@geocodeLocation')->name('geocode.location');
-        Route::get('/tds/existing-customers', 'TdsController@getExistingCustomers')->name('tds.existing-customers');
+        Route::post('/geocode-location', 'TradeDevController@geocodeLocation')->name('geocode.location');
+        Route::get('/tds/existing-customers', 'TradeDevController@getExistingCustomers')->name('tds.existing-customers');
 
-        Route::get('/tds/records', 'TdsController@allSubmissions')->name('tds.records');
-        Route::get('/tds/records/export', 'TdsController@exportRecords')->name('tds.records.export');
+        Route::get('/tds/records', 'TradeDevController@allSubmissions')->name('tds.records');
+        Route::get('/tds/records/export', 'TradeDevController@exportRecords')->name('tds.records.export');
 
-        Route::get('/tdsdashboard', 'TdsController@dashboard')->name('tds.dashboard');
-        Route::get('/tds/employees/search', 'TdsController@getEmployees')->name('tds.employees.search');
-        Route::get('/tds/dashboard/export', 'TdsController@dashboardExport')->name('tds.dashboard.export');
+        Route::get('/tdsdashboard', 'TradeDevController@dashboard')->name('tds.dashboard');
+        Route::get('/tds/employees/search', 'TradeDevController@getEmployees')->name('tds.employees.search');
+        Route::get('/tds/dashboard/export', 'TradeDevController@dashboardExport')->name('tds.dashboard.export');
 
-        Route::get('/tds/{id}', 'TdsController@show')->name('tds.show');
-        // Route::put('/tds/{id}', 'TdsController@update')->name('tds.update');
-        Route::put('/tds/{id}', 'TdsController@update');
-        Route::post('/tds/{id}/update-status', 'TdsController@updateStatus')->name('tds.update-status');
-        // Route::post('tds/update/{id}', 'TdsController@updateAmount')->name('tds.update');
-        Route::put('tds/update/{id}', 'TdsController@updateAmount')->name('tds.update');
-        Route::delete('/tds/{id}', 'TdsController@destroy')->name('tds.destroy');
+        Route::get('/tds/{id}', 'TradeDevController@show')->name('tds.show');
+        // Route::put('/tds/{id}', 'TradeDevController@update')->name('tds.update');
+        Route::put('/tds/{id}', 'TradeDevController@update');
+        Route::post('/tds/{id}/update-status', 'TradeDevController@updateStatus')->name('tds.update-status');
+        // Route::post('tds/update/{id}', 'TradeDevController@updateAmount')->name('tds.update');
+        Route::put('tds/update/{id}', 'TradeDevController@updateAmount')->name('tds.update');
+        Route::delete('/tds/{id}', 'TradeDevController@destroy')->name('tds.destroy');
 
         //Overtime
         Route::get('overtime','EmployeeOvertimeController@overtime');
@@ -647,16 +643,15 @@
         Route::get('/ada-applications/{id}', 'AdaController@show')->name('ada.show');
 
         // ada internal edit
-        Route::get('/ada-applications/{id}/edit', 'AdaController@editInternal')->name('ada.edit');
-        Route::put('/ada-applications/{id}', 'AdaController@updateInternal')->name('ada.update');
+        Route::get('/ada-applications/{id}/edit', 'AdaController@edit')->name('ada.edit');
+        Route::put('/ada-applications/{id}', 'AdaController@update')->name('ada.update');
 
         // ada offer sheet
         Route::post('/ada-applications/{id}/upload-offersheet', 'AdaController@uploadOfferSheet')->name('ada.upload-offersheet');
-        Route::get('/ada-applications/{id}/review-offersheet', 'AdaController@reviewOfferSheet')->name('ada.review-offersheet');
         Route::post('/ada-applications/{id}/approve-offersheet', 'AdaController@approveOfferSheet')->name('ada.approve-offersheet');
-        Route::post('/ada-applications/{id}/decline-offersheet', 'AdaController@declineOfferSheet')->name('ada.decline-offersheet');
+        Route::post('/ada-applications/{id}/return-for-revision', 'AdaController@returnForRevision')->name('ada.return-for-revision');
         Route::post('/ada-applications/{id}/send-to-client', 'AdaController@sendToClient')->name('ada.send-to-client');
-        Route::post('/ada-applications/{id}/send-follow-up', 'AdaController@sendFollowUp')->name('ada.send-follow-up');
+        Route::post('/ada-applications/{id}/send-follow-up', 'AdaController@reply')->name('ada.send-follow-up');
         Route::get('/ada-email-attachments/{id}/download', 'AdaController@downloadEmailAttachment')->name('ada.email-attachments.download');
 
         // customer feedback responses
@@ -677,9 +672,10 @@
 
         // publication request approval
         Route::get('/publication-approval/{id}', 'FormApprovalController@viewPublicationRequest');
+        Route::get('/publication-approval/{id}/attachment', 'FormApprovalController@viewPublicationAttachment')->name('publication-approval.attachment');
         Route::post('approve-publication/{id}', 'FormApprovalController@approvePublicationRequest');
         Route::post('decline-publication/{id}', 'FormApprovalController@declinePublicationRequest');
-        Route::post('/send-publication/{id}', 'FormApprovalController@sendPublication')->name('publication.send'); // send publication to email
+        Route::post('/send-publication/{id}', 'FormApprovalController@publishRequest')->name('publication.send'); // send publication to email
         Route::post('/decline-publication-publishing/{id}', 'FormApprovalController@declinePublicationPublishing')->name('publication.publishing.decline');
 
         // marketing collateral borrowing [Request]
@@ -852,8 +848,9 @@ Route::get('/external/coe-request/', 'EmployeeCoeController@publicCoe');
 Route::post('/external/coe-request/', 'EmployeeCoeController@store');
 
 /* public area distributorship application */
-Route::get('/public/ada-application/', 'AdaController@create')->name('ada.create');
-Route::post('/public/ada-application/', 'AdaController@store')->name('ada.public.store');
+Route::get('/external/ada-application/available-areas', 'AdaAvailableAreasController@index')->name('ada.available-areas');
+Route::get('/external/ada-application/', 'AdaController@create')->name('ada.create');
+Route::post('/external/ada-application/', 'AdaController@store')->name('ada.public.store');
 
 Route::get('/public/ada-application/{id}/edit', 'AdaController@editPublic')
     ->name('ada.public.edit')

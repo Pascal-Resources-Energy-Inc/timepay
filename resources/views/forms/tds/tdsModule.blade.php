@@ -6,59 +6,115 @@
 
 @endsection
 
+@section('css_header')
+<style>
+  .tds-summary {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+  }
+
+  .tds-summary-card {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 85px;
+    padding: 16px;
+    background: #fff;
+    border: 1px solid #e7ebf1;
+    border-radius: 14px;
+    box-shadow: 0 3px 10px rgba(30, 41, 59, 0.06);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
+  }
+
+  .tds-summary-card:hover {
+    border-color: #cbd5e1;
+    box-shadow: 0 8px 18px rgba(30, 41, 59, 0.1);
+    transform: translateY(-2px);
+  }
+
+  .tds-summary-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 40px;
+    height: 40px;
+    border-radius: 10px;
+    font-size: 18px;
+  }
+
+  .tds-icon-target { background: #ede9fe; color: #6d4aff; }
+  .tds-icon-sales { background: #dcfce7; color: #15803d; }
+  .tds-icon-delivery { background: #e0f2fe; color: #0284c7; }
+  .tds-icon-gap { background: #fff3cd; color: #a16207; }
+
+  .tds-summary-card dl {
+    min-width: 0;
+    margin: 0;
+  }
+
+  .tds-summary-card dt {
+    color: #526987;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.045em;
+    line-height: 1.25;
+    text-transform: uppercase;
+  }
+
+  .tds-summary-card dd {
+    margin: 5px 0 0;
+    color: #0f172a;
+    font-size: 1.2rem;
+    font-weight: 700;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    overflow-wrap: anywhere;
+  }
+
+  @media (max-width: 1279.98px) {
+    .tds-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+
+  @media (max-width: 575.98px) {
+    .tds-summary { grid-template-columns: 1fr; gap: 10px; }
+    .tds-summary-card { min-height: auto; padding: 12px 16px; }
+  }
+</style>
+@endsection
+
 @section('content')
 <div class="main-panel">
     <div class="content-wrapper">
-      
-      <div class='row grid-margin'>
-        <div class='col-lg-3'>
-          <div class="card card-tale">
-            <div class="card-body">
-              <div class="media">                
-                <div class="media-body">
-                  <h4 class="mb-4">Monthly Target</h4>
-                  <h2 class="card-text">₱{{ number_format($stats['monthly_target'], 2) }}</h2>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div> 
-        <div class='col-lg-3'>
-          <div class="card card-dark-blue">
-            <div class="card-body">
-              <div class="media">                
-                <div class="media-body">
-                  <h4 class="mb-4">Actual Sales</h4>
-                  <h2 class="card-text">₱{{ number_format($stats['actual_sales'], 2) }}</h2>
-                </div>
-              </div>
-            </div>
-          </div>
+      <div class="tds-summary grid-margin">
+        <div class="tds-summary-card">
+          <span class="tds-summary-icon tds-icon-target" aria-hidden="true"><i class="ti-target"></i></span>
+          <dl>
+            <dt>Monthly Target</dt>
+            <dd>&#8369;{{ number_format($stats['monthly_target'], 2) }}</dd>
+          </dl>
         </div>
-        <div class='col-lg-3'>
-          <div class="card text-success">
-            <div class="card-body">
-              <div class="media">
-                <div class="media-body">
-                  <h4 class="mb-4">For Delivery</h4>
-                  <h2 class="card-text">{{ $stats['for_delivery'] ?? 0 }}</h2>
-                </div>
-              </div>
-            </div>
-          </div>
+        <div class="tds-summary-card">
+          <span class="tds-summary-icon tds-icon-sales" aria-hidden="true"><i class="ti-stats-up"></i></span>
+          <dl>
+            <dt>Actual Sales</dt>
+            <dd>&#8369;{{ number_format($stats['actual_sales'], 2) }}</dd>
+          </dl>
         </div>
-        <div class='col-lg-3'>
-          <div class="card card-light-danger">
-            <div class="card-body">
-              <div class="media">                
-                <div class="media-body">
-                  <h4 class="mb-4">Gap to Goal</h4>
-                  <h2 class="card-text">₱{{ number_format($stats['gap_to_goal'], 2) }}</h2>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div> 
+        <div class="tds-summary-card">
+          <span class="tds-summary-icon tds-icon-delivery" aria-hidden="true"><i class="ti-truck"></i></span>
+          <dl>
+            <dt>For Delivery</dt>
+            <dd>{{ $stats['for_delivery'] ?? 0 }}</dd>
+          </dl>
+        </div>
+        <div class="tds-summary-card">
+          <span class="tds-summary-icon tds-icon-gap" aria-hidden="true"><i class="ti-flag-alt"></i></span>
+          <dl>
+            <dt>Gap to Goal</dt>
+            <dd>&#8369;{{ number_format($stats['gap_to_goal'], 2) }}</dd>
+          </dl>
+        </div>
       </div>
 
       <div class='row'>

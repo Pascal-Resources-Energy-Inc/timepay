@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Mail;
 use App\Mail\TdsAmountUpdated;
 use DB;
 
-class TdsController extends Controller
+class TradeDevController extends Controller
 {
     private function getRegionDisplayName($region)
     {
@@ -1272,7 +1272,9 @@ class TdsController extends Controller
             abort(403, 'Unauthorized access to TDS History.');
         }
 
-        $query = TdsActivityLog::with(['user', 'tds.region'])
+        $query = TdsActivityLog::with(['user', 'tds' => function ($query) {
+            $query->withTrashed();
+        }])
             ->latest();
 
         // dd($query->get()->take(10));

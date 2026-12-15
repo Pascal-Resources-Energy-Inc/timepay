@@ -433,6 +433,17 @@
                           ? 'Status changed' : ucwords(str_replace('_', ' ', $log->action));
                       $actor = $log->user->name ?? 'System';
                       $details = $log->details ?? [];
+                      // Some entries still contain JSON strings or plain text after the model cast.
+                      if (is_string($details)) {
+                          $decoded = json_decode($details, true);
+                          if (is_array($decoded)) {
+                              $details = $decoded;
+                          }
+                      }
+                      if (!is_array($details)) {
+                          $details = is_scalar($details) && filled($details) ? ['description' => $details] : [];
+                      }
+
                       $groups = [];
                       $eventKeys = [];
                       $notesKey = null;

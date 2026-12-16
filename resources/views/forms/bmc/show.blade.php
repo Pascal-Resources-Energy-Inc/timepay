@@ -275,17 +275,17 @@
                                 </button>
                               @endif
                               @if ($extendableAccountabilities->has($accountability->id))
-                                <button
-                                  type="button"
-                                  class="btn btn-success btn-sm d-inline-flex align-items-center justify-content-center"
-                                  style="width: 28px; height: 28px; padding: 0;"
-                                  data-toggle="modal"
-                                  data-target="#bmcExtension{{ $accountability->id }}"
-                                  title="Request extension"
-                                  aria-label="Request extension for {{ $accountability->accountability_ref }}"
-                                >
-                                  <i class="ti-calendar" aria-hidden="true"></i>
-                                </button>
+                                <!-- <button -->
+                                <!--   type="button" -->
+                                <!--   class="btn btn-success btn-sm d-inline-flex align-items-center justify-content-center" -->
+                                <!--   style="width: 28px; height: 28px; padding: 0;" -->
+                                <!--   data-toggle="modal" -->
+                                <!--   data-target="#bmcExtension{{ $accountability->id }}" -->
+                                <!--   title="Request extension" -->
+                                <!--   aria-label="Request extension for {{ $accountability->accountability_ref }}" -->
+                                <!-- > -->
+                                <!--   <i class="ti-calendar" aria-hidden="true"></i> -->
+                                <!-- </button> -->
                               @endif
                               </div>
                             </td>

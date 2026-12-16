@@ -476,7 +476,7 @@
                                 <!-- <li class="nav-item "> <a class="nav-link" target='_blank' href="https://form.jotform.com/232360985204051" style="text-wrap: auto">Uniform/ID Request Form</a></li> -->
                                 <li class="nav-item "> <a class="nav-link" href="/marketing-material-releases" style="text-wrap: auto">Marketing Material Releases</a></li>
                                 <li class="nav-item "> <a class="nav-link" target='_blank' href="/layout-design-requests" style="text-wrap: auto">Layout Design Request</a></li>
-                                <li class="nav-item "> <a class="nav-link" target='_blank' href="/bmc" style="text-wrap: auto">Borrowning Material Collateral</a></li>
+                                <!-- <li class="nav-item "> <a class="nav-link" target='_blank' href="/bmc" style="text-wrap: auto">Borrowing Material Collateral</a></li> -->
                                 <!-- <li class="nav-item "> <a class="nav-link" target='_blank' href="https://docs.google.com/forms/d/e/1FAIpQLSdARMLk0ncUlhtlV0DPHD9P6ZTkGx10LC72M-mTtxuTCWOnIQ/viewform?usp=send_form" style="text-wrap: auto">Mobile Device Employee Sale</a></li> -->
                                 {{-- <li class="nav-item">
                                     <a class="nav-link @if (request()->is('iur*')) active @endif" href="{{ url('/iur') }}">
@@ -556,7 +556,12 @@
                             ->where('status', 'Active')
                             ->exists()
                     )
-                        test
+                    <!-- <li class="nav-item ">  -->
+                    <!--     <a class="nav-link" href="/ada-applications" title="Area Distributorship Application"> -->
+                    <!--         <i class="ti-briefcase menu-icon"></i> -->
+                    <!--         <span class="menu-title text-wrap">Area Distributorship Application</span> -->
+                    <!--     </a> -->
+                    <!-- </li> -->
                     @endif
 
                     @if(count(auth()->user()->employee->as_resign) > 0)

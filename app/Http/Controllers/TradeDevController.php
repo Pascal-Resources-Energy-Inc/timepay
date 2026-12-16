@@ -52,7 +52,7 @@ class TradeDevController extends Controller
         }
 
         if ($request->from && $request->to) {
-            $query->whereBetween('date_of_registration', [$request->from, $request->to]);
+            $query->whereBetween('created_at', [$request->from . ' 00:00:00', $request->to . ' 23:59:59']);
         }
 
         if ($request->status) {
@@ -1192,7 +1192,7 @@ class TradeDevController extends Controller
         $query = Tds::with(['user', 'region']);
 
         if ($request->from && $request->to) {
-            $query->whereBetween('date_of_registration', [$request->from, $request->to]);
+            $query->whereBetween('date_of_registration', [$request->from . ' 00:00:00', $request->to . ' 23:59:59']);
         }
 
         if ($request->status) {

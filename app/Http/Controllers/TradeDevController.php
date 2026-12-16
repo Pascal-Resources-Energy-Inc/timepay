@@ -52,7 +52,7 @@ class TradeDevController extends Controller
         }
 
         if ($request->from && $request->to) {
-            $query->whereBetween('created_at', [$request->from . ' 00:00:00', $request->to . ' 23:59:59']);
+            $query->whereBetween('date_of_registration', [$request->from . ' 00:00:00', $request->to . ' 23:59:59']);
         }
 
         if ($request->status) {

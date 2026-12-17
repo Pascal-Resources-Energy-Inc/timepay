@@ -783,14 +783,8 @@ class BmcController extends Controller {
         }
 
         $borrowing = DB::transaction(function () use ($validated, $borrowedItems) {
-            $latestId = MarketingCollateralBorrowing::query()
-                ->orderByDesc('id')
-                ->lockForUpdate()
-                ->value('id');
-            $nextId = (int) $latestId + 1;
-
             $borrowing = new MarketingCollateralBorrowing(Arr::except($validated, ['borrowed_items']));
-            $borrowing->reference_no = 'BMC - ' . str_pad($nextId, 6, '0', STR_PAD_LEFT);
+            $borrowing->reference_no = MarketingCollateralBorrowing::nextReferenceNo();
             $borrowing->status = MarketingCollateralBorrowing::STATUS_FOR_APPROVAL;
             $borrowing->full_name = mb_substr(
                 $validated['borrower_first_name'] . ' ' . $validated['borrower_last_name'],

@@ -105,6 +105,17 @@ class MarketingCollateralBorrowing extends Model {
         'processed_at',
     ];
 
+    // Generate the reference inside the same transaction that inserts the request.
+    public static function nextReferenceNo(): string {
+        $latestReference = static::orderByDesc('id')
+            ->lockForUpdate()
+            ->value('reference_no');
+
+        $nextNumber = (int) Str::after($latestReference ?? '', '-') + 1;
+
+        return sprintf('BMC - %05d', $nextNumber);
+    }
+
     public function accountabilities() {
         return $this->hasMany(
             BmcAccountability::class,

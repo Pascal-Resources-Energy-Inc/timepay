@@ -3,6 +3,7 @@
 namespace App;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 class MarketingCollateralBorrowing extends Model {
     protected $table = 'bmc';
@@ -88,7 +89,12 @@ class MarketingCollateralBorrowing extends Model {
 
     ];
 
+    // Receipt paths stay server-side in the history. DMS receives one link ID per submission.
+    protected $hidden = ['payment_details', 'refund_details'];
+
     protected $casts = [
+        'payment_details' => 'array',
+        'refund_details' => 'array',
         'number_of_days_item_needed' => 'integer',
         'approved_number_of_days' => 'integer',
         'release_items' => 'array',
@@ -119,6 +125,93 @@ class MarketingCollateralBorrowing extends Model {
             self::NON_PREI_BORROWER_PROFILES,
             true
         );
+    }
+
+    private function paymentEntries() {
+        return $this->payment_details ?? [];
+    }
+
+    private function refundEntries() {
+        return $this->refund_details ?? [];
+    }
+
+    public function paymentHistory() {
+        return $this->receiptHistory($this->paymentEntries(), 'proof_of_transfer');
+    }
+
+    public function refundHistory() {
+        return $this->receiptHistory($this->refundEntries(), 'proof_of_refund');
+    }
+
+    private function receiptHistory(array $entries, $proofKey) {
+        return array_map(function ($entry) use ($proofKey) {
+            return [
+                'id' => $entry['id'],
+                'payment_method' => $entry['payment_method'],
+                'submitted_at' => $entry['submitted_at'] ?? null,
+                'has_proof' => !empty($entry[$proofKey]),
+            ];
+        }, array_reverse($entries));
+    }
+
+    public function canSubmitDepositPayment() {
+        return !empty($this->release_items)
+            && in_array($this->status, [self::STATUS_APPROVED, self::STATUS_PARTIALLY_RELEASED], true);
+    }
+
+    public function paymentSubmissionToken() {
+        // A successful submission invalidates duplicate posts of the same form.
+        $state = $this->release_items;
+        if ($this->payment_details) {
+            $state = [$state, count($this->payment_details)];
+        }
+        return hash('sha256', json_encode($state));
+    }
+
+    private function newReceipt($method, $proofKey, $proofPath) {
+        return [
+            'id' => Str::random(32),
+            'payment_method' => $method,
+            $proofKey => $proofPath,
+            'submitted_at' => now()->toIso8601String(),
+        ];
+    }
+
+    public function appendPayment($method, $proofPath) {
+        $entries = $this->paymentEntries();
+        $entries[] = $this->newReceipt($method, 'proof_of_transfer', $proofPath);
+        $this->payment_details = $entries;
+
+        // Keep the existing release and accountability workflow using the latest submission.
+        $this->payment_method = $method;
+        $this->proof_of_transfer = $proofPath;
+    }
+
+    public function appendRefund($method, $proofPath) {
+        $entries = $this->refundEntries();
+        $entries[] = $this->newReceipt($method, 'proof_of_refund', $proofPath);
+        $this->refund_details = $entries;
+        $this->refund_payment_method = $method;
+        $this->proof_of_refund = $proofPath;
+    }
+
+    public function paymentProofPath($entryId) {
+        return $entryId === null ? $this->proof_of_transfer
+            : $this->receiptPath($this->paymentEntries(), $entryId, 'proof_of_transfer');
+    }
+
+    public function refundProofPath($entryId) {
+        return $entryId === null ? $this->proof_of_refund
+            : $this->receiptPath($this->refundEntries(), $entryId, 'proof_of_refund');
+    }
+
+    private function receiptPath(array $entries, $entryId, $proofKey) {
+        foreach ($entries as $entry) {
+            if ($entry['id'] === $entryId) {
+                return $entry[$proofKey] ?? null;
+            }
+        }
+        return null;
     }
 
     public function depositRate($item) {

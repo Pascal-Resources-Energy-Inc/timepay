@@ -1,3 +1,11 @@
+@php
+    $requiresDeposit = $borrowing->requiresDeposit();
+    $paymentHistory = $borrowing->paymentHistory();
+    $plannedItems = collect($borrowing->release_items ?? [])->keyBy('item_name');
+    $depositOnly = $requiresDeposit && !$borrowing->payment_method;
+    $needsDepositRequest = $depositOnly && $plannedItems->isEmpty();
+    $restoreRelease = (int) old('bmc_release_id') === (int) $borrowing->id;
+@endphp
 <div
     class="modal fade"
     id="releaseBmc{{ $borrowing->id }}"
@@ -7,23 +15,22 @@
     aria-hidden="true"
 >
     <div class="modal-dialog modal-lg" role="document">
-        <form
-            method="POST"
-            action="{{ url('/release-bmc/' . $borrowing->id) }}"
-            onsubmit="return this.dataset.preparing === '1' || prepareBmcRelease(this);"
-        >
+        @unless ($depositOnly)
+        <form method="POST" action="{{ url('/release-bmc/' . $borrowing->id) }}" onsubmit="return prepareBmcRelease(this);">
             @csrf
+            <input type="hidden" name="bmc_release_id" value="{{ $borrowing->id }}">
+            @if ($requiresDeposit)
+                <input type="hidden" name="release_count" value="{{ $borrowing->accountabilities->count() }}">
+            @endif
+        @endunless
 
             <div class="modal-content border-0 shadow-sm">
                 <div class="modal-header border-bottom-0 pb-2">
                     <div>
                         <h5 class="modal-title font-weight-bold" id="releaseBmcTitle{{ $borrowing->id }}">
-                            <i class="ti-package mr-1"></i>
-                            Release Items
+                            <i class="{{ $depositOnly ? 'ti-wallet' : 'ti-package' }} mr-1"></i>
+                            {{ $depositOnly ? ($needsDepositRequest ? 'Request Deposit' : 'Deposit Details') : 'Release Items' }}
                         </h5>
-                        <small class="text-white">
-                            Items that will be handed to the borrower
-                        </small>
                     </div>
 
                     <button type="button" class="btn-close btn-danger" data-dismiss="modal" aria-label="Close">
@@ -32,11 +39,6 @@
                 </div>
 
                 <div class="modal-body pt-3">
-                    @php
-                        $requiresDeposit = $borrowing->requiresDeposit();
-                        $plannedItems = collect($borrowing->release_items ?? [])->keyBy('item_name');
-                    @endphp
-
                     <div class="bg-light border rounded p-3 mb-4">
                         <div class="row align-items-center py-1" style="font-size: 13px;">
                             <small class="col-5 text-muted text-uppercase font-weight-bold" style="letter-spacing: .4px;">
@@ -83,11 +85,6 @@
                         
                     </div>
 
-                    <div class="d-flex align-items-center justify-content-between mb-2">
-                        <h6 class="font-weight-bold mb-0">Item(s) to release:</h6>
-                        <small class="text-muted"><span class="text-danger">*</span> Required fields</small>
-                    </div>
-
                     @php
                         $releasedQuantities = $borrowing->accountabilities
                             ->flatMap(function ($accountability) {
@@ -100,6 +97,10 @@
                                 });
                             });
 
+                        // Keep the original deposit total across all releases covered by this payment.
+                        $depositTotal = $plannedItems->sum(function ($item) use ($borrowing) {
+                            return $borrowing->depositRate($item['item_name']) * (int) $item['quantity'];
+                        });
                         $releasableItems = $borrowing->borrowedItems
                             ->filter(function ($item) {
                                 return (int) $item->approved_quantity > 0;
@@ -122,66 +123,92 @@
                                 return $releaseItem['remaining_quantity'] > 0;
                             })
                             ->values();
+
+                        $canSplitRelease = $requiresDeposit && !$depositOnly && $releasableItems->every(function ($row) use ($plannedItems) {
+                            $covered = $plannedItems->get($row['item']->item_name);
+                            return $row['remaining_quantity'] <= (int) ($covered['quantity'] ?? 0);
+                        });
+                        $selectQuantities = !$requiresDeposit || $canSplitRelease;
                     @endphp
+
+                    @unless ($depositOnly)
+                        <h6 class="font-weight-bold mb-2">Items to release</h6>
+                    @endunless
 
                     <div class="border rounded overflow-hidden mb-4">
                         <div class="row d-none d-md-flex mx-0 px-3 py-2 bg-light border-bottom">
-                            <div class="col-md-3 px-0 pr-3 text-muted text-uppercase font-weight-bold" style="font-size: 11px; letter-spacing: .4px;">
+                            <div class="{{ $depositOnly ? 'col-md-5' : 'col-md-3' }} px-0 pr-3 text-muted text-uppercase font-weight-bold" style="font-size: 11px; letter-spacing: .4px;">
                                 Item
                             </div>
-                            <div class="col-md-3 px-0 pr-3 text-muted text-uppercase font-weight-bold" style="font-size: 11px; letter-spacing: .4px;">
-                                Release Now
+                            <div class="{{ $depositOnly ? 'col-md-4' : 'col-md-3' }} px-0 pr-3 text-muted text-uppercase font-weight-bold" style="font-size: 11px; letter-spacing: .4px;">
+                                {{ $depositOnly ? 'Quantity' : 'Release quantity' }}
                             </div>
-                            <div class="col-md-6 px-0 text-muted text-uppercase font-weight-bold" style="font-size: 11px; letter-spacing: .4px;">
-                                Serial Number(s)
+                            <div class="{{ $depositOnly ? 'col-md-3 text-right' : 'col-md-6' }} px-0 text-muted text-uppercase font-weight-bold" style="font-size: 11px; letter-spacing: .4px;">
+                                {{ $depositOnly ? 'Deposit' : 'Serial Number(s)' }}
                             </div>
                         </div>
 
                         @forelse ($releasableItems as $index => $releaseItem)
                             @php
                                 $item = $releaseItem['item'];
-                                $oldSerialNumbers = old('items.' . $index . '.serial_numbers', []);
+                                $oldSerialNumbers = $restoreRelease ? old('items.' . $index . '.serial_numbers', []) : [];
                                 $oldSerialNumbers = is_array($oldSerialNumbers) ? $oldSerialNumbers : [];
-                                $oldMbdRemarks = old('items.' . $index . '.mbd_remarks', []);
+                                $oldMbdRemarks = $restoreRelease ? old('items.' . $index . '.mbd_remarks', []) : [];
                                 $oldMbdRemarks = is_array($oldMbdRemarks) ? $oldMbdRemarks : [];
                                 $requestedQuantity = (int) $item->requested_quantity;
                                 $approvedQuantity = (int) $item->approved_quantity;
                                 $releasedQuantity = (int) $releaseItem['released_quantity'];
                                 $remainingQuantity = (int) $releaseItem['remaining_quantity'];
-                                $releaseQuantity = (int) old(
-                                    'items.' . $index . '.released_quantity',
-                                    (int) data_get($plannedItems->get($item->item_name), 'quantity', 0)
-                                );
-                                $releaseQuantity = max(
-                                    0,
-                                    min($remainingQuantity, $releaseQuantity)
-                                );
+                                if ($selectQuantities) {
+                                    $releaseQuantity = $restoreRelease ? (int) old('items.' . $index . '.released_quantity', 0) : 0;
+                                } else {
+                                    $releaseQuantity = $needsDepositRequest
+                                        ? $remainingQuantity
+                                        : (int) data_get($plannedItems->get($item->item_name), 'quantity', 0);
+                                }
+                                $releaseQuantity = max(0, min($remainingQuantity, $releaseQuantity));
+                                $depositRate = $requiresDeposit ? $borrowing->depositRate($item->item_name) : 0;
+                                if ($needsDepositRequest) {
+                                    $depositTotal += $depositRate * $remainingQuantity;
+                                }
                             @endphp
-                            <div
-                                class="row align-items-start mx-0 px-3 py-3 {{ !$loop->last ? 'border-bottom' : '' }}"
-                                data-bmc-release-item
-                                data-deposit-rate="{{ $requiresDeposit ? $borrowing->depositRate($item->item_name) : 0 }}"
-                            >
-                                <input
-                                    type="hidden"
-                                    name="items[{{ $index }}][item_name]"
-                                    value="{{ $item->item_name }}"
-                                >
-
-                                <div class="col-md-3 px-0 pr-md-3 mb-3 mb-md-0">
+                            @unless ($depositOnly)
+                                <input type="hidden" name="items[{{ $index }}][item_name]" value="{{ $item->item_name }}">
+                            @endunless
+                            @if (!$selectQuantities && !$releaseQuantity)
+                                {{-- A previously paid partial release still posts zero for items outside that deposit. --}}
+                                @unless ($depositOnly)
+                                    <input type="hidden" name="items[{{ $index }}][released_quantity]" value="0">
+                                @endunless
+                                @continue
+                            @endif
+                            <div class="row align-items-start mx-0 px-3 py-3 {{ !$loop->last ? 'border-bottom' : '' }}"
+                                 @unless ($depositOnly) data-bmc-release-item @endunless>
+                                <div class="{{ $depositOnly ? 'col-md-5' : 'col-md-3' }} px-0 pr-md-3 mb-3 mb-md-0">
                                     <small class="d-md-none text-muted text-uppercase font-weight-bold d-block mb-1" style="font-size: 10px; letter-spacing: .4px;">
                                         Item
                                     </small>
                                     <span class="font-weight-bold" style="font-size: 14px;">{{ $item->item_name }}</span>
-                                    <small class="text-muted d-block">Requested: {{ $requestedQuantity }}</small>
-                                    <small class="text-info d-block">Approved: {{ $approvedQuantity }}</small>
-                                    <small class="text-muted d-block">Released: {{ $releasedQuantity }}</small>
+                                    @if ($requiresDeposit)
+                                        <small class="text-muted d-block">₱{{ number_format($depositRate, 2) }} per item</small>
+                                    @else
+                                        <small class="text-muted d-block">Requested: {{ $requestedQuantity }}</small>
+                                        <small class="text-info d-block">Approved: {{ $approvedQuantity }}</small>
+                                        <small class="text-muted d-block">Released: {{ $releasedQuantity }}</small>
+                                    @endif
                                 </div>
 
-                                <div class="col-md-3 px-0 pr-md-3 mb-3 mb-md-0">
+                                <div class="{{ $depositOnly ? 'col-md-4' : 'col-md-3' }} px-0 pr-md-3 mb-3 mb-md-0">
                                     <small class="d-md-none text-muted text-uppercase font-weight-bold d-block mb-1" style="font-size: 10px; letter-spacing: .4px;">
-                                        Release Now
+                                        {{ $depositOnly ? 'Quantity' : 'Release quantity' }}
                                     </small>
+                                    @if (!$selectQuantities)
+                                        <strong>{{ $releaseQuantity }}</strong>
+                                        @unless ($depositOnly)
+                                            <input type="hidden" name="items[{{ $index }}][released_quantity]" value="{{ $releaseQuantity }}" data-bmc-release-quantity>
+                                            <small class="text-muted d-block">₱{{ number_format($depositRate * $releaseQuantity, 2) }} deposit</small>
+                                        @endunless
+                                    @else
                                     <div
                                         class="bmc-release-stepper"
                                         data-bmc-release-stepper
@@ -210,19 +237,16 @@
                                             aria-label="Increase release quantity for {{ $item->item_name }}"
                                         >&plus;</button>
                                     </div>
-                                    <small class="text-muted d-block mt-1">
-                                        {{ $remainingQuantity }} remaining
-                                    </small>
-                                    @if ($requiresDeposit)
-                                        <small class="text-muted d-block mt-1">
-                                            Deposit:
-                                            <strong data-bmc-deposit-subtotal>
-                                                ₱{{ number_format($borrowing->depositRate($item->item_name) * $releaseQuantity, 2) }}
-                                            </strong>
-                                        </small>
+                                    <small class="text-muted d-block mt-1">{{ $remainingQuantity }} remaining</small>
                                     @endif
                                 </div>
 
+                                @if ($depositOnly)
+                                    <div class="col-md-3 px-0 text-md-right">
+                                        <small class="d-md-none text-muted">Deposit</small>
+                                        <strong>₱{{ number_format($depositRate * $releaseQuantity, 2) }}</strong>
+                                    </div>
+                                @else
                                 <div class="col-md-6 px-0">
                                     <span class="d-md-none text-muted text-uppercase font-weight-bold d-block mb-2" style="font-size: 10px; letter-spacing: .4px;">
                                         Serial Number(s)
@@ -277,6 +301,7 @@
                                         @endif
                                     </div>
                                 </div>
+                                @endif
                             </div>
                         @empty
                             <div class="p-3 text-center text-muted">
@@ -286,26 +311,22 @@
                     </div>
 
                     @if ($requiresDeposit)
-                        <div class="d-flex align-items-center justify-content-between border rounded bg-light px-3 py-3 mb-4">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between border rounded bg-light p-3 {{ $depositOnly ? '' : 'mb-4' }}">
                             <div>
-                                <span class="font-weight-bold d-block">Total Deposit</span>
-                                <small class="text-muted">Based on the quantity being released now.</small>
-                                @if ($borrowing->payment_method && $borrowing->proof_of_transfer)
-                                    <div class="ml-auto">
-                                        <a href="{{ url('/bmc-payment-proof/' . $borrowing->id) }}" target="_blank" rel="noopener">
-                                            <small>
-                                                View deposit transfer
-                                            </small>
-                                        </a>
-                                    </div>
-                                @endif
+                                <span class="font-weight-bold d-block">Total Amount Deposit:</span>
                             </div>
-                            <strong class="text-primary" style="font-size: 1.15rem;" data-bmc-deposit-total>
-                                ₱0.00
+                            <strong class="text-primary" style="font-size: 1.15rem;" data-bmc-deposit-total aria-live="polite">
+                                ₱{{ number_format($depositTotal, 2) }}
                             </strong>
                         </div>
+                        @if ($paymentHistory)
+                            <div class="mb-3">
+                                @include('for-approval.remarks.bmc_payment_history')
+                            </div>
+                        @endif
                     @endif
 
+                    @unless ($depositOnly)
                     <div class="card border shadow-xs mb-0">
                         <div class="card-header bg-light py-2 rounded-top">
                             <h6 class="mb-0 font-weight-bold">
@@ -339,32 +360,41 @@
                             <input type="hidden" name="release_notes" data-bmc-issuance-notes-value>
                         </div>
                     </div>
+                    @endunless
                 </div>
 
                 <div class="modal-footer d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center px-3">
                     <button type="button" class="btn btn-light border" data-dismiss="modal">
-                        Cancel
+                        {{ $depositOnly && !$needsDepositRequest ? 'Close' : 'Cancel' }}
                     </button>
-                    @if ($requiresDeposit && !$borrowing->payment_method)
-                        <button type="submit" formaction="{{ url('/prepare-bmc-release/' . $borrowing->id) }}" formnovalidate onclick="return prepareBmcPayment(this.form);" class="btn btn-primary px-4">
-                            Set Items for Payment
+                    @if ($needsDepositRequest)
+                        <form method="POST" action="{{ url('/prepare-bmc-release/' . $borrowing->id) }}"
+                              onsubmit="this.querySelector('button').disabled = true; show();">
+                            @csrf
+                            <button type="submit" class="btn btn-primary px-4">Request Deposit</button>
+                        </form>
+                    @elseif (!$depositOnly)
+                        <button type="submit" class="btn btn-success px-4"
+                                @if ($requiresDeposit && $borrowing->payment_method !== 'COD' && !$borrowing->proof_of_transfer) disabled @endif>
+                            <i class="ti-package mr-1"></i>
+                            Release Items
                         </button>
                     @endif
-                    <button type="submit" class="d-flex justify-content-center align-items-center btn btn-success px-4" style="gap: 5px;" @if ($requiresDeposit && !$borrowing->payment_method) disabled @endif>
-                        <i class="ti-package mr-1"></i>
-                        Release Items
-                    </button>
                 </div>
             </div>
+        @unless ($depositOnly)
         </form>
+        @endunless
     </div>
 </div>
 
+@unless ($releaseAssetsLoaded ?? false)
 <style>
     .bmc-release-stepper {
         display: grid;
-        grid-template-columns: 38px 58px 38px;
+        grid-template-columns: 1fr 1.5fr 1fr;
         width: 134px;
+        max-width: 100%;
         overflow: hidden;
         border: 1px solid #aeb8c4;
         border-radius: 9px;
@@ -375,7 +405,7 @@
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 38px;
+        width: 100%;
         height: 40px;
         padding: 0;
         border: 0;
@@ -397,7 +427,7 @@
     }
 
     .bmc-release-stepper-value {
-        width: 58px;
+        width: 100%;
         min-width: 0;
         height: 40px;
         padding: 0 4px;
@@ -430,38 +460,11 @@
 </style>
 
 <script>
-if (typeof window.formatBmcDeposit !== 'function') {
-    window.formatBmcDeposit = function(amount) {
-        return '₱' + Number(amount).toLocaleString('en-US', {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 2
-        });
-    };
-}
-
-if (typeof window.syncBmcReleaseDepositTotal !== 'function') {
-    window.syncBmcReleaseDepositTotal = function(form) {
-        var $form = $(form);
-        var total = 0;
-
-        $form.find('[data-bmc-release-item]').each(function() {
-            var $item = $(this);
-            var rate = parseFloat($item.attr('data-deposit-rate')) || 0;
-            var quantity =
-                parseInt($item.find('[data-bmc-release-quantity]').val(), 10) || 0;
-
-            total += rate * quantity;
-        });
-
-        $form.find('[data-bmc-deposit-total]')
-            .text(window.formatBmcDeposit(total));
-    };
-}
-
 if (typeof window.syncBmcReleaseItem !== 'function') {
     window.syncBmcReleaseItem = function(item) {
         var $item = $(item);
         var $quantityInput = $item.find('[data-bmc-release-quantity]');
+        if ($quantityInput.is('[type="hidden"]')) return;
         var minimum = parseInt($quantityInput.attr('min'), 10) || 0;
         var maximum = parseInt($quantityInput.attr('max'), 10) || 0;
         var quantity = parseInt($quantityInput.val(), 10);
@@ -475,11 +478,6 @@ if (typeof window.syncBmcReleaseItem !== 'function') {
             .prop('disabled', quantity <= minimum);
         $item.find('[data-bmc-release-increase]')
             .prop('disabled', quantity >= maximum);
-
-        var depositRate = parseFloat($item.attr('data-deposit-rate')) || 0;
-        $item.find('[data-bmc-deposit-subtotal]')
-            .text(window.formatBmcDeposit(depositRate * quantity));
-        window.syncBmcReleaseDepositTotal($item.closest('form'));
 
         var $container = $item.find('[data-bmc-serial-inputs]');
         var savedValues = $container.find('[data-bmc-serial-input]').map(function() {
@@ -547,31 +545,6 @@ if (typeof window.syncBmcReleaseItem !== 'function') {
 
             $row.appendTo($container);
         }
-    };
-}
-
-if (typeof window.prepareBmcPayment !== 'function') {
-    window.prepareBmcPayment = function(form) {
-        var inputs = Array.from(form.querySelectorAll('[data-bmc-release-quantity]'));
-        var invalid = inputs.some(function(input) {
-            var value = input.value.trim();
-            var quantity = Number(value);
-            return value === '' || !Number.isInteger(quantity) || quantity < 0 ||
-                quantity > Math.min(Number(input.max), 99);
-        });
-
-        if (invalid) {
-            Swal.fire('Check quantities', 'Enter a whole number within the remaining quantity for each item.', 'warning');
-            return false;
-        }
-
-        if (!inputs.some(function(input) { return Number(input.value) > 0; })) {
-            Swal.fire('No items selected', '', 'warning');
-            return false;
-        }
-
-        form.dataset.preparing = '1';
-        return true;
     };
 }
 
@@ -672,3 +645,4 @@ $(document)
             .attr('placeholder', placeholder);
     });
 </script>
+@endunless

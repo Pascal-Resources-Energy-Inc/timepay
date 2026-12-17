@@ -10,11 +10,10 @@ use App\Mail\BmcExtensionRequestMail;
 use App\MarketingCollateralBorrowing;
 use Illuminate\Http\Request;
 use App\BmcAccountabilityReturn;
-use Illuminate\Support\Facades\File;
+use App\Services\BmcProofStorage;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -75,13 +74,14 @@ class BmcController extends Controller {
         $data = $borrowing->toArray();
         unset($data['proof_of_refund']);
         $data['has_refund_proof'] = (bool) $borrowing->proof_of_refund;
+        $data['payment_history'] = $borrowing->paymentHistory();
+        $data['refund_history'] = $borrowing->refundHistory();
         $data['release_deposit'] = null;
-        $data['release_token'] = null;
+        $data['release_token'] = $borrowing->canSubmitDepositPayment() ? $borrowing->paymentSubmissionToken() : null;
         if ($borrowing->release_items) {
             $data['release_deposit'] = collect($borrowing->release_items)->sum(function ($item) use ($borrowing) {
                 return $borrowing->depositRate($item['item_name']) * (int) $item['quantity'];
             });
-            $data['release_token'] = hash('sha256', json_encode($borrowing->release_items));
         }
         $data['accountabilities'] = $borrowing->accountabilities->map(function ($accountability) {
             return $this->accountabilityData($accountability);
@@ -100,71 +100,49 @@ class BmcController extends Controller {
 
         $path = null;
         if ($request->hasFile('proof_of_transfer')) {
-            $path = $request->file('proof_of_transfer')->store('bmc_payment_proofs', 'local');
-            if (!$path) {
-                abort(500, 'The proof of transfer could not be saved.');
-            }
+            $path = BmcProofStorage::store($request->file('proof_of_transfer'));
         }
 
         try {
-            $oldPath = DB::transaction(function () use ($id, $validated, $path) {
+            DB::transaction(function () use ($id, $validated, $path) {
                 $borrowing = $this->borrowerRequests($validated['email'])->lockForUpdate()->findOrFail($id);
-                if (!in_array($borrowing->status, [
-                    MarketingCollateralBorrowing::STATUS_APPROVED,
-                    MarketingCollateralBorrowing::STATUS_PARTIALLY_RELEASED,
-                ], true) || !$borrowing->release_items) {
+                if (!$borrowing->canSubmitDepositPayment()) {
                     abort(409, 'There is no release prepared for payment.');
                 }
-                $token = hash('sha256', json_encode($borrowing->release_items));
+                $token = $borrowing->paymentSubmissionToken();
                 if (!hash_equals($token, $validated['release_token'])) {
                     abort(409, 'The prepared release has changed. Please review it before submitting payment.');
                 }
 
-                $previousPath = $borrowing->proof_of_transfer;
-                $borrowing->payment_method = $validated['payment_method'];
-                $borrowing->proof_of_transfer = $path;
+                $borrowing->appendPayment($validated['payment_method'], $path);
                 $borrowing->save();
-                return $previousPath;
             });
         } catch (\Throwable $exception) {
             if ($path) {
-                Storage::disk('local')->delete($path);
+                BmcProofStorage::delete($path);
             }
             throw $exception;
         }
 
-        if ($oldPath && strpos($oldPath, 'bmc_payment_proofs/') === 0) {
-            Storage::disk('local')->delete($oldPath);
-        }
-
-        return response()->json(['message' => 'Payment details submitted successfully.']);
+        return response()->json(['message' => 'Payment deposit submitted successfully.']);
     }
 
     public function paymentProof(Request $request, $id) {
         $validated = $request->validate(['email' => 'required|email|max:255']);
         $borrowing = $this->borrowerRequests($validated['email'])->findOrFail($id);
-        return $this->paymentProofResponse($borrowing->proof_of_transfer);
+        return BmcProofStorage::paymentResponse($borrowing->paymentProofPath($request->query('entry')));
     }
 
     public function refundProof(Request $request, $id) {
         $validated = $request->validate(['email' => 'required|email|max:255']);
         $borrowing = $this->borrowerRequests($validated['email'])->findOrFail($id);
-        $path = $borrowing->proof_of_refund;
-        abort_unless(is_string($path) && preg_match('#^bmc_refund_proofs/[A-Za-z0-9._-]+$#', $path), 404);
-        abort_unless(Storage::disk('local')->exists($path), 404);
-        return Storage::disk('local')->response($path);
+        return BmcProofStorage::refundResponse($borrowing->refundProofPath($request->query('entry')));
     }
 
     public function accountabilityPaymentProof(Request $request, $id) {
         $validated = $request->validate(['email' => 'required|email|max:255']);
         $accountability = $this->borrowerAccountability($validated['email'], $id)->firstOrFail();
-        return $this->paymentProofResponse($accountability->proof_of_transfer);
-    }
-
-    private function paymentProofResponse($path) {
-        abort_unless(is_string($path) && preg_match('#^bmc_payment_proofs/[A-Za-z0-9._-]+$#', $path), 404);
-        abort_unless(Storage::disk('local')->exists($path), 404);
-        return Storage::disk('local')->response($path);
+        return BmcProofStorage::paymentResponse($accountability->proof_of_transfer);
     }
 
     public function update(Request $request, $id) {
@@ -707,14 +685,8 @@ class BmcController extends Controller {
                 ];
             }
 
-            $directory = 'bmc_return_proofs';
-            if (!empty($validated['attachment']) && !is_dir(public_path($directory))) {
-                File::makeDirectory(public_path($directory), 0755, true, true);
-            }
             foreach ($validated['attachment'] ?? [] as $photo) {
-                $fileName = $photo->hashName();
-                $attachmentPaths[] = $directory . '/' . $fileName;
-                $photo->move(public_path($directory), $fileName);
+                $attachmentPaths[] = BmcProofStorage::store($photo);
             }
 
             $attachment = $attachmentPaths
@@ -752,7 +724,7 @@ class BmcController extends Controller {
             $result = \DB::transaction($saveReturn);
         } catch (\Throwable $exception) {
             foreach ($attachmentPaths as $path) {
-                File::delete(public_path($path));
+                BmcProofStorage::delete($path);
             }
 
             throw $exception;

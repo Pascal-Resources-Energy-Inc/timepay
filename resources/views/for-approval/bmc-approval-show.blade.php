@@ -7,6 +7,7 @@
 @section('content')
 @php
   $requiresDeposit = $borrowing->requiresDeposit();
+  $paymentHistory = $borrowing->paymentHistory();
   $requestedDepositTotal = $borrowing->borrowedItems
     ->sum(function ($item) use ($borrowing) {
       return $borrowing->depositRate($item->item_name) *
@@ -123,6 +124,15 @@
               }
             </style>
 
+            @if ($requiresDeposit && $paymentHistory)
+              <div class="bmc-section">
+                <div class="bmc-section-header" style="background: #edf1f8; color: #4b5563;"><h5>Payment history</h5></div>
+                <div class="bmc-section-body">
+                  @include('for-approval.remarks.bmc_payment_history')
+                </div>
+              </div>
+            @endif
+
             @if ($requiresDeposit && $borrowing->status === \App\MarketingCollateralBorrowing::STATUS_CLOSED)
               <div class="bmc-section">
                 <div class="bmc-section-header" style="background: #edf1f8; color: #4b5563;"><h5>Deposit Refund</h5></div>
@@ -131,11 +141,8 @@
                     <div><span class="font-weight-bold d-block">Total deposit</span><small class="text-muted">For all released items</small></div>
                     <strong>₱{{ number_format($borrowing->accountabilities->sum(function ($accountability) { return $accountability->items->sum('deposit_amount'); }), 2) }}</strong>
                   </div>
-                  @if ($borrowing->proof_of_refund && $borrowing->refund_payment_method)
-                    <p class="mb-1">Refund payment method: <strong>{{ $borrowing->refund_payment_method }}</strong></p>
-                    <a href="{{ url('/bmc-refund-proof/' . $borrowing->id) }}" target="_blank" rel="noopener">View proof of refund</a>
-                  @else
-                    <p class="text-muted mb-3">Once the deposit has been returned, provide the refund details below.</p>
+                  @php $refundHistory = $borrowing->refundHistory(); @endphp
+                  <p class="text-muted mb-3">Record each refund separately. Earlier receipts stay in the refund history.</p>
                     <form class="bmc-refund-form" method="POST" action="{{ url('/bmc-refund/' . $borrowing->id) }}" enctype="multipart/form-data" onsubmit="if (this.dataset.submitting === '1') return false; this.dataset.submitting = '1'; var button = this.querySelector('button[type=submit]'); button.disabled = true; button.textContent = 'Saving…';">
                       @csrf
                       <div class="bmc-refund-fields">
@@ -157,9 +164,12 @@
                       </div>
                       </div>
                       <div class="bmc-refund-footer">
-                      <button type="submit" class="btn btn-primary">Submit</button>
+                      <button type="submit" class="btn btn-primary">Submit refund</button>
                       </div>
                     </form>
+                  @if ($refundHistory)
+                    <h6 class="font-weight-bold mt-4 mb-2">Refund deposit history</h6>
+                    @include('for-approval.remarks.bmc_payment_history', ['paymentHistory' => $refundHistory, 'isRefundHistory' => true])
                   @endif
                 </div>
               </div>
@@ -366,7 +376,7 @@
                             <span aria-hidden="true">&times;</span>
                           </button>
                         </div>
-                        <div class="modal-body">
+                        <div class="modal-body p-3 p-sm-4">
                           @foreach ($accountability->extensions as $extension)
                             @php
                               $isPending = $extension->status === \App\BmcAccountabilityExtension::STATUS_PENDING;
@@ -377,20 +387,28 @@
                                 \App\BmcAccountabilityExtension::STATUS_DECLINED => 'danger',
                               ][$extension->status] ?? 'secondary';
                             @endphp
-                            <article class="border rounded p-3 {{ $loop->last ? '' : 'mb-3' }}">
-                              <div class="d-flex flex-wrap align-items-start justify-content-between bg-light rounded px-3 pt-2 mb-3">
-                                <div class="mr-3 mb-2">
-                                  <small class="d-block text-muted">{{ $isPending ? 'Current due date' : 'Previous due date' }}</small>
-                                  <strong>{{ optional($isPending ? $accountability->expected_return_at : $extension->current_return_date)->format('M d, Y') ?? 'Not set' }}</strong>
+                            <article class="{{ $loop->first ? '' : 'border-top mt-4 pt-4' }}">
+                              <div class="d-flex align-items-center justify-content-between mb-2">
+                                <h6 class="font-weight-bold mb-0">
+                                  <i class="ti-calendar text-primary mr-1" aria-hidden="true"></i>
+                                  Return dates
+                                </h6>
+                                <span class="badge badge-{{ $statusColor }}">{{ ucfirst($extension->status) }}</span>
+                              </div>
+                              <div class="d-flex align-items-center bg-light rounded mb-3"
+                                style="padding: .375rem .5rem; font-size: .75rem; line-height: 1.4;">
+                                <div class="col px-0 text-left">
+                                  <span class="d-block text-muted">{{ $isPending ? 'Current due date' : 'Previous due date' }}</span>
+                                  <strong class="text-small">{{ optional($isPending ? $accountability->expected_return_at : $extension->current_return_date)->format('M d, Y') ?? 'Not set' }}</strong>
                                 </div>
-                                <div class="mr-3 mb-2">
-                                  <small class="d-block text-muted">Requested date</small>
-                                  <strong>{{ $extension->requested_return_date->format('M d, Y') }}</strong>
+                                <i class="ti-arrow-right text-muted mx-1" aria-hidden="true"></i>
+                                <div class="col px-0 text-right">
+                                  <span class="d-block text-muted">Requested date</span>
+                                  <strong class="text-small text-primary">{{ $extension->requested_return_date->format('M d, Y') }}</strong>
                                 </div>
-                                <span class="badge badge-{{ $statusColor }} mb-2">{{ ucfirst($extension->status) }}</span>
                               </div>
                               <div class="mb-3">
-                                <small class="d-block text-muted mb-1">Reason for extension</small>
+                                <h6 class="font-weight-bold mb-1">Reason for extension</h6>
                                 <p class="text-break mb-0" style="white-space: pre-wrap;">{{ $extension->reason }}</p>
                               </div>
                               @if ($isPending)
@@ -403,24 +421,27 @@
                                       {{ $errors->first('decision') ?: $errors->first('remarks') }}
                                     </div>
                                   @endif
-                                  <div class="form-group">
-                                    <label for="bmcExtensionRemarks{{ $extension->id }}">Remarks <span><small>(optional)</small></span></label>
+                                  <div class="form-group mb-3">
+                                    <label for="bmcExtensionRemarks{{ $extension->id }}" class="font-weight-bold mb-1">
+                                      Remarks <small class="text-muted font-weight-normal">(optional)</small>
+                                    </label>
                                     <textarea id="bmcExtensionRemarks{{ $extension->id }}" name="remarks"
                                       class="form-control" rows="2">{{ $isReviewRetry ? old('remarks') : '' }}</textarea>
                                   </div>
-                                  <div class="d-flex flex-wrap justify-content-end">
-                                    <button type="submit" name="decision" value="decline" class="btn btn-danger btn-sm mr-2 mb-1">Decline</button>
-                                    <button type="submit" name="decision" value="approve" class="btn btn-success btn-sm mb-1">Approve extension</button>
+                                  <div class="d-flex flex-wrap justify-content-end border-top pt-3" style="gap: .5rem;">
+                                    <button type="submit" name="decision" value="decline" class="btn btn-danger btn-sm">Decline</button>
+                                    <button type="submit" name="decision" value="approve" class="btn btn-success btn-sm">Approve</button>
                                   </div>
                                 </form>
                               @else
-                                <p class="text-muted small mb-0">
-                                  Reviewed by {{ optional($extension->reviewedBy)->name ?? 'MBD' }}
-                                  on {{ $extension->updated_at->format('M d, Y') }}
-                                </p>
                                 @if (filled($extension->remarks))
-                                  <p class="text-break mt-2 mb-0" style="white-space: pre-wrap;">{{ $extension->remarks }}</p>
+                                  <h6 class="font-weight-bold mb-1">Remarks</h6>
+                                  <p class="text-break mb-3" style="white-space: pre-wrap;">{{ $extension->remarks }}</p>
                                 @endif
+                                <!-- <p class="text-muted small text-break mb-0"> -->
+                                <!--   By {{ optional($extension->reviewedBy)->name ?? 'MBD' }} -->
+                                <!--   on {{ $extension->updated_at->format('M d, Y') }} -->
+                                <!-- </p> -->
                               @endif
                             </article>
                           @endforeach

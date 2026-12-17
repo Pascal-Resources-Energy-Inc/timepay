@@ -7,10 +7,10 @@ use App\BmcAccountability;
 use App\BmcAccountabilityExtension;
 use App\BmcAccountabilityReturn;
 use App\MarketingCollateralBorrowing;
+use App\Services\BmcProofStorage;
 use App\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\File;
 use Illuminate\Validation\Rule;
 use RealRashid\SweetAlert\Facades\Alert;
 use App\Mail\BmcMail;
@@ -897,11 +897,8 @@ class BmcController extends Controller {
                 ];
             }
 
-            $directory = 'bmc_return_proofs';
             foreach ($validated['attachment'] ?? [] as $photo) {
-                $fileName = $photo->hashName();
-                $attachmentPaths[] = $directory . '/' . $fileName;
-                $photo->move(public_path($directory), $fileName);
+                $attachmentPaths[] = BmcProofStorage::store($photo);
             }
 
             $attachment = $attachmentPaths
@@ -939,7 +936,7 @@ class BmcController extends Controller {
             $result = \DB::transaction($saveReturn);
         } catch (\Throwable $exception) {
             foreach ($attachmentPaths as $path) {
-                File::delete(public_path($path));
+                BmcProofStorage::delete($path);
             }
 
             throw $exception;

@@ -137,10 +137,6 @@
               <div class="bmc-section">
                 <div class="bmc-section-header" style="background: #edf1f8; color: #4b5563;"><h5>Deposit Refund</h5></div>
                 <div class="bmc-section-body">
-                  <div class="bmc-refund-summary">
-                    <div><span class="font-weight-bold d-block">Total deposit</span><small class="text-muted">For all released items</small></div>
-                    <strong>₱{{ number_format($borrowing->accountabilities->sum(function ($accountability) { return $accountability->items->sum('deposit_amount'); }), 2) }}</strong>
-                  </div>
                   @php $refundHistory = $borrowing->refundHistory(); @endphp
                   <p class="text-muted mb-3">Record each refund separately. Earlier receipts stay in the refund history.</p>
                     <form class="bmc-refund-form" method="POST" action="{{ url('/bmc-refund/' . $borrowing->id) }}" enctype="multipart/form-data" onsubmit="if (this.dataset.submitting === '1') return false; this.dataset.submitting = '1'; var button = this.querySelector('button[type=submit]'); button.disabled = true; button.textContent = 'Saving…';">
@@ -168,9 +164,15 @@
                       </div>
                     </form>
                   @if ($refundHistory)
-                    <h6 class="font-weight-bold mt-4 mb-2">Refund deposit history</h6>
+                    <h6 class="font-weight-bold mt-4 mb-1">Refund deposit history</h6>
                     @include('for-approval.remarks.bmc_payment_history', ['paymentHistory' => $refundHistory, 'isRefundHistory' => true])
                   @endif
+                  <div class="bmc-refund-summary mt-4">
+                    <div>
+                        <span class="font-weight-bold d-block">Total deposit:</span>
+                    </div>
+                    <strong>₱{{ number_format($borrowing->accountabilities->sum(function ($accountability) { return $accountability->items->sum('deposit_amount'); }), 2) }}</strong>
+                  </div>
                 </div>
               </div>
             @endif

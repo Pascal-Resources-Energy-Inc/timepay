@@ -269,7 +269,7 @@
                       <td>{{$b->reference_no}}</td>
                       <td>
                         <div class="mb-1">
-                          {{$b->borrower_first_name}} {{$b->borrower_last_name}}
+                          {{ trim($b->borrower_first_name . ' ' . $b->borrower_last_name) ?: $b->full_name }}
                         </div>
                         <small class="text-info d-block mb-1">{{ $b->borrower_profile }}</small>
                         @if ($b->department) <small class="text-info d-block">{{ $b->department}}</small> @endif
@@ -357,6 +357,7 @@
                               </small>
                           </span>
                         </div>
+                        @if (!$b->full_name && $expectedReturnDate)
                         <div>
                           <span class="text-muted font-weight-bold">
                               <small>
@@ -373,6 +374,7 @@
                             <small class="text-info">Set upon release</small>
                           @endif
                         </div>
+                        @endif
                       </td>
                       <td style="font-size: 11px; line-height: 1.6; white-space: nowrap; min-width: 170px;">
                         @php

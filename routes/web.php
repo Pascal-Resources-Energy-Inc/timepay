@@ -682,6 +682,7 @@
         Route::get('/bmc', 'BmcController@index')->name('bmc.index');
         Route::get('/bmc/create', 'BmcController@create')->name('bmc.create');
         Route::post('/bmc', 'BmcController@store')->name('bmc.store');
+        Route::patch('/bmc/{id}/cancel', 'BmcController@cancel')->name('bmc.cancel');
         Route::get('/bmc/{id}', 'BmcController@show')->name('bmc.show');
         Route::get('/bmc/{id}/edit', 'BmcController@edit')->name('bmc.edit');
         Route::put('/bmc/{id}', 'BmcController@update')->name('bmc.update');

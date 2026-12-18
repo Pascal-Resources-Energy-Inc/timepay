@@ -84,6 +84,20 @@
   .bmc-icon-return { background: #f3e8ff; color: #9333ea; }
   .bmc-icon-closed { background: #e2e8f0; color: #475569; }
 
+  .bmc-row-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    vertical-align: middle;
+  }
+
+  .bmc-row-actions .btn-icon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
   .bmc-remarks-column {
     width: 220px;
     min-width: 220px;
@@ -242,7 +256,7 @@
               <table class="table table-hover table-bordered">
                 <thead>
                   <tr>
-                    <th style="background-color: #e6e6e6; color: #666;">Action</th>
+                    <th class="text-center" style="background-color: #e6e6e6; color: #666;">Action</th>
                     <th style="background-color: #e6e6e6; color: #666;">Reference No.</th>
                     <th style="background-color: #e6e6e6; color: #666;">Borrower</th>
                     <th style="background-color: #e6e6e6; color: #666;">Signed Accountability</th>
@@ -256,22 +270,30 @@
                 <tbody>
                   @forelse ($requests as $request)
                   <tr class="align-middle">
-                      <td class="text-center">
+                      <td class="text-center align-middle">
+                        <div class="bmc-row-actions">
                           @if ($request->status === \App\MarketingCollateralBorrowing::STATUS_FOR_APPROVAL)
-                            <a
-                              href="{{ route('bmc.edit', $request->id) }}"
-                              class="btn btn-warning btn-rounded btn-icon d-inline-flex align-items-center justify-content-center"
-                              style="vertical-align: middle;"
-                              title="Edit Request"
-                            >
-                              <i class="ti-pencil"></i>
+                            <a href="{{ route('bmc.edit', $request->id) }}" class="btn btn-warning btn-rounded btn-icon"
+                               title="Edit Request" aria-label="Edit Request">
+                              <i class="ti-pencil" aria-hidden="true"></i>
                             </a>
                           @endif
-                          <a href="{{ route('bmc.show', $request->id) }}" title="View">
-                              <button type="button" class="btn btn-info btn-rounded btn-icon" title="View">
-                                  <i class="ti-eye btn-icon-prepend"></i>
-                              </button>
+                          <a href="{{ route('bmc.show', $request->id) }}" class="btn btn-info btn-rounded btn-icon"
+                             title="View" aria-label="View Request">
+                            <i class="ti-eye" aria-hidden="true"></i>
                           </a>
+                          @if ($request->status === \App\MarketingCollateralBorrowing::STATUS_FOR_APPROVAL)
+                            <form class="m-0" action="{{ route('bmc.cancel', $request->id) }}" method="POST">
+                              @csrf
+                              @method('PATCH')
+                              <button type="button" class="btn btn-danger btn-rounded btn-icon bmc-cancel-request"
+                                      data-reference="{{ $request->reference_no }}" aria-haspopup="dialog"
+                                      title="Cancel Request" aria-label="Cancel Request">
+                                <i class="fa fa-ban" aria-hidden="true"></i>
+                              </button>
+                            </form>
+                          @endif
+                        </div>
                       </td>
                       <td style="white-space: nowrap;">
                         <span class="badge badge-primary badge-pill">{{ $request->reference_no }}</span>
@@ -459,4 +481,27 @@
     </div>
   </div>
 </div>
+@endsection
+
+@section('js')
+<script>
+  $('.bmc-cancel-request').on('click', function () {
+    Swal.fire({
+      title: 'Cancel this request?',
+      text: 'You are about to cancel ' + this.dataset.reference + '. This cannot be undone.',
+      icon: 'warning',
+      showCancelButton: true,
+      cancelButtonText: 'Keep request',
+      confirmButtonText: 'Yes, cancel request',
+      confirmButtonColor: '#dc3545',
+      reverseButtons: true,
+      focusCancel: true
+    }).then((result) => {
+      if (result.isConfirmed) {
+        this.disabled = true;
+        this.form.submit();
+      }
+    });
+  });
+</script>
 @endsection

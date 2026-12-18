@@ -809,7 +809,7 @@
               <div class="bmc-section-body">
                 <table class="table info-table">
                   <tr><td>Borrower's Profile</td><td class="text-primary" style="font-weight: bold;">{{ $borrowing->borrower_profile }}</td></tr>
-                  <tr><td>Borrower's Full Name</td><td>{{ $borrowing->borrower_first_name }} {{ $borrowing->borrower_last_name }}</td></tr>
+                  <tr><td>Borrower's Full Name</td><td>{{ trim($borrowing->borrower_first_name . ' ' . $borrowing->borrower_last_name) ?: $borrowing->full_name }}</td></tr>
                   @if ($borrowing->department) <tr><td>Department</td><td>{{ $borrowing->department ?? '-'}}</td></tr> @endif
                   @if ($borrowing->business_name) <tr><td>Business Name</td><td>{{ $borrowing->business_name ?? '-'}}</td></tr> @endif
                   @if ($borrowing->designation) <tr><td>Designation</td><td>{{ $borrowing->designation ?? '-'}}</td></tr> @endif

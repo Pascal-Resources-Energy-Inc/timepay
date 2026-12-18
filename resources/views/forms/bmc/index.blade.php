@@ -278,10 +278,6 @@
                               <i class="ti-pencil" aria-hidden="true"></i>
                             </a>
                           @endif
-                          <a href="{{ route('bmc.show', $request->id) }}" class="btn btn-info btn-rounded btn-icon"
-                             title="View" aria-label="View Request">
-                            <i class="ti-eye" aria-hidden="true"></i>
-                          </a>
                           @if ($request->status === \App\MarketingCollateralBorrowing::STATUS_FOR_APPROVAL)
                             <form class="m-0" action="{{ route('bmc.cancel', $request->id) }}" method="POST">
                               @csrf
@@ -293,6 +289,10 @@
                               </button>
                             </form>
                           @endif
+                          <a href="{{ route('bmc.show', $request->id) }}" class="btn btn-info btn-rounded btn-icon"
+                             title="View" aria-label="View Request">
+                            <i class="ti-eye" aria-hidden="true"></i>
+                          </a>
                         </div>
                       </td>
                       <td style="white-space: nowrap;">

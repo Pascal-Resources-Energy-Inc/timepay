@@ -237,7 +237,23 @@
                           <button type="button" class="btn btn-danger btn-rounded btn-icon" data-toggle="modal" data-target="#declineBmc{{$b->id}}" title="Decline"><i class="ti-close"></i></button>
                           <button type="button" class="btn btn-info btn-rounded btn-icon" data-toggle="modal" data-target="#detailsBmc{{$b->id}}" title="View Request Details"><i class="ti-eye"></i></button>
                         @elseif (in_array($b->status, [\App\MarketingCollateralBorrowing::STATUS_APPROVED, \App\MarketingCollateralBorrowing::STATUS_PARTIALLY_RELEASED], true))
-                          <button type="button" class="btn btn-success btn-rounded btn-icon" data-toggle="modal" data-target="#releaseBmc{{$b->id}}" title="{{ $b->status === \App\MarketingCollateralBorrowing::STATUS_PARTIALLY_RELEASED ? 'Release Remaining Items' : 'Release Items' }}"><i class="ti-package"></i></button>
+                          @php
+                            if ($b->requiresDeposit() && !$b->payment_method) {
+                              $actionLabel = $b->release_items ? 'View Deposit' : 'Request Deposit';
+                              $actionIcon = 'ti-wallet';
+                              $actionClass = $b->release_items ? 'btn-primary' : 'btn-primary';
+                            } else {
+                              $actionLabel = $b->status === \App\MarketingCollateralBorrowing::STATUS_PARTIALLY_RELEASED
+                                ? 'Release Remaining Items' : 'Release Items';
+                              $actionIcon = 'ti-package';
+                              $actionClass = 'btn-success';
+                            }
+                          @endphp
+                          <button type="button" class="btn {{ $actionClass }} btn-rounded btn-icon"
+                                  data-toggle="modal" data-target="#releaseBmc{{$b->id}}"
+                                  title="{{ $actionLabel }}" aria-label="{{ $actionLabel }}">
+                            <i class="{{ $actionIcon }}" aria-hidden="true"></i>
+                          </button>
                           <button type="button" class="btn btn-info btn-rounded btn-icon" data-toggle="modal" data-target="#detailsBmc{{$b->id}}" title="View Request Details"><i class="ti-eye"></i></button>
                           @if ($b->status === \App\MarketingCollateralBorrowing::STATUS_PARTIALLY_RELEASED)
                             <a href="{{ url('/bmc-approval/' . $b->id) }}" class="btn btn-primary btn-rounded btn-icon d-inline-flex align-items-center justify-content-center" style="vertical-align: middle;" title="View Accountability History"><i class="ti-clipboard"></i></a>
@@ -253,7 +269,7 @@
                       <td>{{$b->reference_no}}</td>
                       <td>
                         <div class="mb-1">
-                          {{$b->borrower_first_name}} {{$b->borrower_last_name}}
+                          {{ trim($b->borrower_first_name . ' ' . $b->borrower_last_name) ?: $b->full_name }}
                         </div>
                         <small class="text-info d-block mb-1">{{ $b->borrower_profile }}</small>
                         @if ($b->department) <small class="text-info d-block">{{ $b->department}}</small> @endif
@@ -341,6 +357,7 @@
                               </small>
                           </span>
                         </div>
+                        @if (!$b->full_name && $expectedReturnDate)
                         <div>
                           <span class="text-muted font-weight-bold">
                               <small>
@@ -357,6 +374,7 @@
                             <small class="text-info">Set upon release</small>
                           @endif
                         </div>
+                        @endif
                       </td>
                       <td style="font-size: 11px; line-height: 1.6; white-space: nowrap; min-width: 170px;">
                         @php
@@ -437,27 +455,27 @@
                 </tbody>
               </table>
             </div>
+            @php $releaseAssetsLoaded = false; @endphp
             @foreach ($borrowings as $b)
               @if (in_array($b->status, [\App\MarketingCollateralBorrowing::STATUS_APPROVED, \App\MarketingCollateralBorrowing::STATUS_PARTIALLY_RELEASED], true))
                 @include('for-approval.remarks.bmc_release_modal', ['borrowing' => $b])
+                @php $releaseAssetsLoaded = true; @endphp
               @endif
 
+              @if ($b->status === \App\MarketingCollateralBorrowing::STATUS_FOR_APPROVAL)
               <div class="modal fade" id="approveBmc{{$b->id}}" tabindex="-1" role="dialog" aria-hidden="true">
                 <div class="modal-dialog modal-lg" role="document">
-                  <form method="post" action="{{ url('/approve-bmc/'.$b->id) }}" onsubmit="show();">
+                  <form method="post" action="{{ url('/approve-bmc/'.$b->id) }}" data-bmc-approval-form>
                     {{csrf_field()}}
+                    <input type="hidden" name="bmc_approval_id" value="{{ $b->id }}">
                     @php
-                      $approvedDays = (int) old(
-                        'approved_number_of_days',
-                        $b->approved_number_of_days ?? $b->number_of_days_item_needed
-                      );
+                      $restoreApproval = (int) old('bmc_approval_id') === (int) $b->id;
+                      $approvedDays = (int) ($restoreApproval
+                        ? old('approved_number_of_days')
+                        : ($b->approved_number_of_days ?? $b->number_of_days_item_needed));
                       $approvedDays = max(1, min(40, $approvedDays));
                       $requiresDeposit = $b->requiresDeposit();
-                      $requestedDepositTotal = $b->borrowedItems
-                        ->sum(function ($item) use ($b) {
-                          return $b->depositRate($item->item_name) *
-                            (int) $item->requested_quantity;
-                        });
+                      $depositTotal = 0;
                     @endphp
                     <div class="modal-content border-0">
                       <div class="modal-header">
@@ -484,10 +502,12 @@
                               <dt class="mb-0 text-muted font-weight-normal">Requestor:</dt>
                               <dd class="text-break mb-0">{{ $b->borrower_first_name }} {{ $b->borrower_last_name }}</dd>
                             </div>
+                            @if ($b->department) 
                             <div class="bmc-request-summary-row">
                               <dt class="mb-0 text-muted font-weight-normal">Department:</dt>
-                              <dd class="text-break mb-0">{{ $b->department ?? '—' }}</dd>
+                              <dd class="text-break mb-0">{{ $b->department }}</dd>
                             </div>
+                            @endif
                             <div class="bmc-request-summary-row">
                               <dt class="mb-0 text-muted font-weight-normal">Borrower Profile:</dt>
                               <dd class="text-break mb-0">{{ $b->borrower_profile }}</dd>
@@ -501,7 +521,7 @@
                             </div>
                             <div class="bmc-request-summary-row">
                               <dt class="mb-0 text-muted font-weight-normal">Date Needed:</dt>
-                              <dd class="text-break mb-0">{{ optional($b->date_needed)->format('F j, Y') ?? '—' }}</dd>
+                              <dd class="text-break mb-0">{{ optional($b->date_needed)->format('F j, Y') }}</dd>
                             </div>
                             <div class="bmc-request-summary-row">
                               <dt class="mb-0 text-muted font-weight-normal">Requested Number of Days:</dt>
@@ -561,20 +581,20 @@
                         <div class="border rounded mb-4">
                           <div class="bg-light border-bottom rounded-top px-3 py-2">
                             <span class="font-weight-bold d-block">Item Allocation</span>
-                            <small class="text-muted">Set the quantity that can actually be provided.</small>
+                            <small class="text-muted">Set the total quantity you approve for each item.</small>
                           </div>
                           @foreach ($b->borrowedItems as $itemIndex => $item)
                             @php
                               $requestedQuantity = (int) $item->requested_quantity;
-                              $approvedQuantity = (int) old(
-                                'items.' . $itemIndex . '.approved_quantity',
-                                is_null($item->approved_quantity)
-                                  ? $requestedQuantity
-                                  : $item->approved_quantity
-                              );
+                              $approvedQuantity = (int) ($restoreApproval
+                                ? old('items.' . $itemIndex . '.approved_quantity')
+                                : ($item->approved_quantity ?? $requestedQuantity));
                               $approvedQuantity = max(0, min($requestedQuantity, $approvedQuantity));
+                              $rate = $requiresDeposit ? $b->depositRate($item->item_name) : 0;
+                              $depositTotal += $rate * $approvedQuantity;
                             @endphp
-                            <div class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between p-3 {{ !$loop->last ? 'border-bottom' : '' }}">
+                            <div class="d-flex flex-column flex-sm-row align-items-sm-center justify-content-between p-3 {{ !$loop->last ? 'border-bottom' : '' }}"
+                                 data-bmc-approval-item data-deposit-rate="{{ $rate }}">
                               <input
                                 type="hidden"
                                 name="items[{{ $itemIndex }}][item_name]"
@@ -585,11 +605,14 @@
                                 <small class="text-info">Requested quantity: {{ $requestedQuantity }}</small>
                                 @if ($requiresDeposit)
                                   <small class="text-muted d-block">
-                                    Deposit: ₱{{ number_format($b->depositRate($item->item_name), 2) }} per item
+                                    Deposit: ₱{{ number_format($rate, 2) }} per item
                                   </small>
                                 @endif
                               </div>
-                              <div>
+                              <div class="bmc-approval-quantities">
+                                @if ($requiresDeposit)
+                                  <small class="d-block mb-1 font-weight-bold">Approved</small>
+                                @endif
                                 <div
                                   class="bmc-approval-stepper"
                                   data-bmc-approval-stepper
@@ -609,6 +632,7 @@
                                     max="{{ $requestedQuantity }}"
                                     inputmode="numeric"
                                     data-bmc-approval-input
+                                    data-bmc-approved-quantity
                                     aria-label="Approved quantity for {{ $item->item_name }}"
                                     required
                                   >
@@ -622,6 +646,14 @@
                               </div>
                             </div>
                           @endforeach
+                          @if ($requiresDeposit)
+                            <div class="border-top bg-light p-3" aria-live="polite">
+                              <div class="d-flex flex-wrap justify-content-between">
+                                <strong>Total deposit</strong>
+                                <strong class="text-primary" data-bmc-approval-total>₱{{ number_format($depositTotal, 2) }}</strong>
+                              </div>
+                            </div>
+                          @endif
                         </div>
 
                         <div class="form-group mb-0">
@@ -632,17 +664,21 @@
                             class="form-control"
                             rows="3"
                             placeholder="Add an optional note for the requestor"
-                          >{{ old('mbd_remarks') }}</textarea>
+                          >{{ $restoreApproval ? old('mbd_remarks') : '' }}</textarea>
                         </div>
                       </div>
                       <div class="modal-footer">
                         <button type="button" class="btn btn-light border" data-dismiss="modal">Cancel</button>
-                        <button type="submit" class="btn btn-success">Confirm</button>
+                        <button type="submit" class="btn btn-success">
+                          {{ $requiresDeposit ? 'Approve & Request Deposit' : 'Confirm' }}
+                        </button>
                       </div>
                     </div>
                   </form>
                 </div>
               </div>
+
+              @endif
 
                     <div class="modal fade" id="declineBmc{{$b->id}}" tabindex="-1" role="dialog" aria-hidden="true">
                       <div class="modal-dialog" role="document">
@@ -788,6 +824,15 @@
 </div>
 
 <style>
+  @media (max-width: 767.98px) {
+    .bmc-approval-quantities .bmc-approval-stepper {
+      grid-template-columns: 36px 44px 36px;
+      width: 118px;
+    }
+    .bmc-approval-quantities .bmc-approval-stepper > * {
+      width: 100%;
+    }
+  }
   .bmc-approval-stepper {
     display: grid;
     grid-template-columns: 44px 64px 44px;
@@ -862,6 +907,13 @@
 </style>
 
 <script>
+  function formatBmcDeposit(amount) {
+    return '₱' + Number(amount).toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
+  }
+
   $(document).ready(function () {
     function syncBmcApprovalStepper($stepper) {
       var $input = $stepper.find('[data-bmc-approval-input]');
@@ -878,28 +930,46 @@
       $stepper.find('[data-bmc-approval-increase]').prop('disabled', value >= maximum);
     }
 
-    $('[data-bmc-approval-stepper]').each(function () {
-      syncBmcApprovalStepper($(this));
+    function syncBmcApprovalDeposit($form) {
+      var $total = $form.find('[data-bmc-approval-total]');
+      if (!$total.length) return;
+
+      var total = 0;
+      $form.find('[data-bmc-approval-item]').each(function () {
+        var $item = $(this);
+        var approved = Number($item.find('[data-bmc-approved-quantity]').val());
+        total += Number($item.attr('data-deposit-rate')) * approved;
+      });
+      $total.text(formatBmcDeposit(total));
+    }
+
+    $('[data-bmc-approval-form]').each(function () {
+      $(this).find('[data-bmc-approval-stepper]').each(function () {
+        syncBmcApprovalStepper($(this));
+      });
+      syncBmcApprovalDeposit($(this));
+    }).on('submit', function (event) {
+      var $form = $(this);
+      var $quantities = $form.find('[data-bmc-approved-quantity]');
+      if (!$quantities.toArray().some(function (input) { return Number(input.value) > 0; })) {
+        event.preventDefault();
+        Swal.fire('Check quantities', 'Approve at least one item.', 'warning');
+        return;
+      }
+      $form.find('button[type="submit"]').prop('disabled', true);
+      show();
     });
 
-    $(document).on('click', '[data-bmc-approval-decrease]', function () {
+    $(document).on('click', '[data-bmc-approval-decrease], [data-bmc-approval-increase]', function () {
       var $stepper = $(this).closest('[data-bmc-approval-stepper]');
       var $input = $stepper.find('[data-bmc-approval-input]');
-
-      $input.val((parseInt($input.val(), 10) || 0) - 1);
-      syncBmcApprovalStepper($stepper);
-    });
-
-    $(document).on('click', '[data-bmc-approval-increase]', function () {
-      var $stepper = $(this).closest('[data-bmc-approval-stepper]');
-      var $input = $stepper.find('[data-bmc-approval-input]');
-
-      $input.val((parseInt($input.val(), 10) || 0) + 1);
-      syncBmcApprovalStepper($stepper);
+      var delta = $(this).is('[data-bmc-approval-increase]') ? 1 : -1;
+      $input.val((parseInt($input.val(), 10) || 0) + delta).trigger('change');
     });
 
     $(document).on('input change', '[data-bmc-approval-input]', function () {
       syncBmcApprovalStepper($(this).closest('[data-bmc-approval-stepper]'));
+      syncBmcApprovalDeposit($(this.form));
     });
   });
 </script>

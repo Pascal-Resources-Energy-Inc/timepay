@@ -38,6 +38,7 @@ use App\PublicationRequest;
 use App\LayoutDesign;
 use App\LayoutDesignAttachment;
 use App\Mail\LayoutDesignMail;
+use App\Services\BmcProofStorage;
 use App\Services\PublicationRequestWorkflowService;
 use App\BmcAccountability;
 use App\BmcAccountabilityExtension;
@@ -4114,6 +4115,10 @@ class FormApprovalController extends Controller
                 ];
             }
 
+            if ($borrowing->requiresDeposit()) {
+                $borrowing->release_items = $this->bmcDepositItems($approvedQuantities);
+            }
+
             foreach ($requestedItems as $itemName => $requestedItem) {
                 $requestedItem->approved_quantity =
                     $approvedQuantities[$itemName];
@@ -4151,7 +4156,9 @@ class FormApprovalController extends Controller
             \Log::error('BMC approve email failed: ' . $e->getMessage());
         }
 
-        Alert::success('Borrowing request has been approved')->persistent('Dismiss');
+        Alert::success($borrowing->requiresDeposit() && $borrowing->release_items
+            ? 'Approved. The borrower can now submit payment details in DMS.'
+            : 'Borrowing request has been approved')->persistent('Dismiss');
         return back();
     }
 
@@ -4216,11 +4223,8 @@ class FormApprovalController extends Controller
         $record = $accountability
             ? BmcAccountability::findOrFail($id)
             : MarketingCollateralBorrowing::findOrFail($id);
-        $path = $record->proof_of_transfer;
-        abort_unless(is_string($path) && preg_match('#^bmc_payment_proofs/[A-Za-z0-9._-]+$#', $path), 404);
-        abort_unless(\Storage::disk('local')->exists($path), 404);
-
-        return \Storage::disk('local')->response($path);
+        $path = $accountability ? $record->proof_of_transfer : $record->paymentProofPath(request()->query('entry'));
+        return BmcProofStorage::paymentResponse($path);
     }
 
     public function viewBmcAccountabilityPaymentProof($id) {
@@ -4237,10 +4241,7 @@ class FormApprovalController extends Controller
             'proof_of_refund' => 'required|file|mimes:jpg,jpeg,png,pdf|max:5120',
         ]);
 
-        $path = $request->file('proof_of_refund')->store('bmc_refund_proofs', 'local');
-        if (!$path) {
-            abort(500, 'The proof of refund could not be saved.');
-        }
+        $path = BmcProofStorage::store($request->file('proof_of_refund'));
 
         try {
             DB::transaction(function () use ($id, $validated, $path) {
@@ -4248,15 +4249,11 @@ class FormApprovalController extends Controller
                 if (!$borrowing->requiresDeposit() || $borrowing->status !== MarketingCollateralBorrowing::STATUS_CLOSED) {
                     throw ValidationException::withMessages(['refund_payment_method' => 'The request must be closed before recording a refund.']);
                 }
-                if ($borrowing->proof_of_refund || $borrowing->refund_payment_method) {
-                    throw ValidationException::withMessages(['refund_payment_method' => 'A refund has already been recorded for this request.']);
-                }
-                $borrowing->refund_payment_method = trim($validated['refund_payment_method']);
-                $borrowing->proof_of_refund = $path;
+                $borrowing->appendRefund(trim($validated['refund_payment_method']), $path);
                 $borrowing->save();
             });
         } catch (\Throwable $exception) {
-            \Storage::disk('local')->delete($path);
+            BmcProofStorage::delete($path);
             throw $exception;
         }
 
@@ -4268,26 +4265,30 @@ class FormApprovalController extends Controller
         $isApprover = \App\ApproverSetting::where('user_id', auth()->id())
             ->where('type_of_form', 'bmc')->where('status', 'Active')->exists();
         abort_unless($isApprover, 403);
-        $path = MarketingCollateralBorrowing::findOrFail($id)->proof_of_refund;
-        abort_unless(is_string($path) && preg_match('#^bmc_refund_proofs/[A-Za-z0-9._-]+$#', $path), 404);
-        abort_unless(\Storage::disk('local')->exists($path), 404);
-        return \Storage::disk('local')->response($path);
+        $path = MarketingCollateralBorrowing::findOrFail($id)->refundProofPath(request()->query('entry'));
+        return BmcProofStorage::refundResponse($path);
     }
 
-    public function prepareBmcRelease(Request $request, $id) {
+    private function bmcDepositItems(array $approved, array $released = []) {
+        $items = [];
+        foreach ($approved as $name => $quantity) {
+            $remaining = (int) $quantity - (int) ($released[$name] ?? 0);
+            if ($remaining > 0) {
+                $items[] = ['item_name' => $name, 'quantity' => $remaining];
+            }
+        }
+        return $items;
+    }
+
+    // Older approvals and partial releases may still need a deposit for the remaining items.
+    public function prepareBmcRelease($id) {
         $isApprover = \App\ApproverSetting::where('user_id', auth()->id())
             ->where('type_of_form', 'bmc')
             ->where('status', 'Active')
             ->exists();
         abort_unless($isApprover, 403);
 
-        $validated = $request->validate([
-            'items' => 'required|array|min:1',
-            'items.*.item_name' => 'required|string|distinct|max:255',
-            'items.*.released_quantity' => 'required|integer|min:0|max:99',
-        ]);
-
-        DB::transaction(function () use ($id, $validated) {
+        DB::transaction(function () use ($id) {
             $borrowing = MarketingCollateralBorrowing::with(['borrowedItems', 'accountabilities.items'])
                 ->lockForUpdate()->findOrFail($id);
 
@@ -4301,36 +4302,27 @@ class FormApprovalController extends Controller
             if ($borrowing->payment_method) {
                 throw ValidationException::withMessages(['items' => 'Payment details have already been submitted for this release.']);
             }
+            if ($borrowing->release_items) {
+                throw ValidationException::withMessages(['items' => 'A deposit has already been requested for these items.']);
+            }
 
-            $approved = $borrowing->borrowedItems->keyBy('item_name');
+            $approved = $borrowing->borrowedItems->pluck('approved_quantity', 'item_name')->all();
             $released = $borrowing->accountabilities->flatMap(function ($accountability) {
                 return $accountability->items;
             })->groupBy('item_name')->map(function ($items) {
                 return $items->sum('released_quantity');
-            });
+            })->all();
 
-            $items = [];
-            foreach ($validated['items'] as $item) {
-                $name = $item['item_name'];
-                $quantity = (int) $item['released_quantity'];
-                $approvedItem = $approved->get($name);
-                $remaining = $approvedItem ? (int) $approvedItem->approved_quantity - (int) $released->get($name, 0) : 0;
-                if (!$approvedItem || $quantity > $remaining) {
-                    throw ValidationException::withMessages(['items' => 'The selected quantities must not exceed the remaining approved items.']);
-                }
-                if ($quantity > 0) {
-                    $items[] = ['item_name' => $name, 'quantity' => $quantity];
-                }
-            }
+            $items = $this->bmcDepositItems($approved, $released);
             if (!$items) {
-                throw ValidationException::withMessages(['items' => 'Select at least one item to release.']);
+                throw ValidationException::withMessages(['items' => 'No approved items remain for release.']);
             }
 
             $borrowing->release_items = $items;
             $borrowing->save();
         });
 
-        Alert::success('The borrower can now submit security deposit.')->persistent('Dismiss');
+        Alert::success('The borrower can now submit payment details.')->persistent('Dismiss');
         return back();
     }
 
@@ -4356,6 +4348,7 @@ class FormApprovalController extends Controller
 
         $validated = $request->validate([
             'release_notes' => 'nullable|string|max:2000',
+            'release_count' => 'sometimes|integer|min:0',
 
             'items' => 'required|array|min:1',
             'items.*.item_name' => 'required|string|max:255',
@@ -4398,6 +4391,10 @@ class FormApprovalController extends Controller
                     'message' =>
                     'Only approved or partially released requests can have items released.',
                 ];
+            }
+
+            if (isset($validated['release_count']) && (int) $validated['release_count'] !== $borrowing->accountabilities->count()) {
+                return ['success' => false, 'message' => 'Another release was recorded. Refresh the page to review the remaining items.'];
             }
 
             $approvedNumberOfDays = (int) $borrowing->approved_number_of_days;
@@ -4559,23 +4556,32 @@ class FormApprovalController extends Controller
                 ];
             }
 
+            $isFullyReleased = $preparedItems->sum('released_quantity') === $remainingItems->sum();
+            $clearDeposit = false;
             if ($borrowing->requiresDeposit()) {
-                $planned = collect($borrowing->release_items ?? [])->mapWithKeys(function ($item) {
-                    return [$item['item_name'] => (int) $item['quantity']];
-                })->sortKeys()->all();
-                $actual = $preparedItems->mapWithKeys(function ($item) {
-                    return [$item['item_name'] => (int) $item['released_quantity']];
-                })->sortKeys()->all();
-
                 $hasPaymentDetails = $borrowing->payment_method &&
                     ($borrowing->payment_method === 'COD' || $borrowing->proof_of_transfer);
-                if (!$planned || $planned !== $actual || !$hasPaymentDetails) {
-                    return ['success' => false, 'message' => 'The release must match the prepared items and have payment details and proof.'];
+                if (!$hasPaymentDetails || !$borrowing->release_items) {
+                    return ['success' => false, 'message' => 'The borrower must submit payment details in DMS before release.'];
                 }
+
+                // A single deposit can cover several releases. Older deposits may cover only one specific batch.
+                $covered = collect($borrowing->release_items)->pluck('quantity', 'item_name')->map(function ($quantity) {
+                    return (int) $quantity;
+                });
+                $coversRemaining = $remainingItems->every(function ($quantity, $name) use ($covered) {
+                    return $quantity <= $covered->get($name, 0);
+                });
+                if (!$coversRemaining) {
+                    $actual = $preparedItems->pluck('released_quantity', 'item_name');
+                    if ($covered->sortKeys()->all() !== $actual->sortKeys()->all()) {
+                        return ['success' => false, 'message' => 'Only the items covered by this deposit can be released together.'];
+                    }
+                }
+                $clearDeposit = $isFullyReleased || !$coversRemaining;
             }
 
             // handling for multiple variances of accountability form
-            $isFullyReleased = $preparedItems->sum('released_quantity') === $remainingItems->sum();
             $releaseCountNumber = $borrowing->accountabilities->count() + 1;
 
             $accountabilityReference = trim($borrowing->reference_no);
@@ -4634,7 +4640,7 @@ class FormApprovalController extends Controller
                 }
             }
 
-            if ($borrowing->requiresDeposit()) {
+            if ($clearDeposit) {
                 $borrowing->release_items = null;
                 $borrowing->payment_method = null;
                 $borrowing->proof_of_transfer = null;

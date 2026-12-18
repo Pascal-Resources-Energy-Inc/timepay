@@ -76,6 +76,68 @@
     .bmc-icon-released { background: #dcfce7; color: #15803d; }
     .bmc-icon-return { background: #f3e8ff; color: #9333ea; }
     .bmc-icon-closed { background: #e2e8f0; color: #475569; }
+    .bmc-approval-filters {
+      --control-height: 42px;
+      display: grid;
+      grid-template-columns: 1.7fr 1.2fr 1fr 1fr var(--control-height);
+      align-items: end;
+      gap: 12px 16px;
+      margin-bottom: 1rem;
+    }
+    .bmc-approval-filters .form-group {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      margin: 0;
+    }
+    .bmc-approval-filters .form-group label {
+      margin-bottom: 6px;
+      color: #475569;
+      font-size: .8125rem;
+      font-weight: 600;
+    }
+    .bmc-approval-filters .form-control,
+    .bmc-approval-filters .select2-container--default .select2-selection--single,
+    .bmc-approval-filters .btn {
+      height: var(--control-height);
+      border-radius: 6px;
+    }
+    .bmc-approval-filters input::placeholder { color: #69768a; }
+    .bmc-approval-filters .select2-container--default .select2-selection--single {
+      display: flex;
+      align-items: center;
+      padding: 0 .81rem;
+    }
+    .bmc-approval-filters .select2-container--default .select2-selection--single .select2-selection__rendered {
+      padding-left: 0;
+      line-height: 1.4;
+    }
+    .bmc-approval-filters .select2-container--default .select2-selection--single .select2-selection__arrow {
+      top: 0;
+      right: 6px;
+      height: 100%;
+    }
+    .bmc-approval-filters .btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 0;
+    }
+    @media (min-width: 576px) and (max-width: 1199.98px) {
+      .bmc-approval-filters { grid-template-columns: 1fr 1fr var(--control-height); }
+      .bmc-filter-status { grid-column: 2 / -1; }
+    }
+    @media (max-width: 575.98px) {
+      .bmc-approval-filters { grid-template-columns: 1fr 1fr; gap: 12px; }
+      .bmc-approval-filters .bmc-filter-search,
+      .bmc-approval-filters .bmc-filter-status,
+      .bmc-approval-filters .btn { grid-column: 1 / -1; }
+      .bmc-approval-filters input[type="date"] { min-width: 0; padding: 0 8px; }
+    }
+    @media (max-width: 359.98px) {
+      .bmc-approval-filters { grid-template-columns: 1fr; }
+    }
     .bmc-remarks-column {
       width: 220px;
       min-width: 220px;
@@ -172,46 +234,38 @@
         <div class="card">
           <div class="card-body">
             <h4 class="card-title">Borrowing Marketing Collateral Approvals</h4>
-            <form method='get' onsubmit='show();'>
+            <form class="bmc-approval-filters" method="get" onsubmit="show();">
               <input type="hidden" name="return_status" value="{{ $return_status ?? '' }}">
-              <div class="row align-items-end">
-                  <div class='col-md-3'>
-                      <div class="form-group mb-2">
-                          <label class="text-right mb-1">Search</label>
-                          <input type="text" name="search" value="{{ $search ?? '' }}" class="form-control form-control-sm" placeholder="Search ref no., borrower, event..." />
-                      </div>
-                  </div>
-                <div class='col-md-3'>
-                  <div class="form-group mb-2">
-                    <select name='status' class="form-control form-control-sm js-example-basic-single" style='width:100%;'>
-                      <option value="" @if ($filter_status == '') selected @endif>All</option>
-                      <option value="For Approval" @if ($filter_status == 'For Approval') selected @endif>For Approval</option>
-                      <option value="Approved" @if ($filter_status == 'Approved') selected @endif>Approved</option>
-                      <option value="{{ \App\MarketingCollateralBorrowing::STATUS_PARTIALLY_RELEASED }}" @if ($filter_status === \App\MarketingCollateralBorrowing::STATUS_PARTIALLY_RELEASED) selected @endif>Partially Released</option>
-                      <option value="{{ \App\MarketingCollateralBorrowing::STATUS_RELEASED }}" @if ($filter_status === \App\MarketingCollateralBorrowing::STATUS_RELEASED) selected @endif>Released</option>
-                      <option value="{{ \App\BmcAccountability::STATUS_PARTIALLY_RETURNED }}" @if ($filter_status === \App\BmcAccountability::STATUS_PARTIALLY_RETURNED || $return_status === \App\BmcAccountability::STATUS_PARTIALLY_RETURNED) selected @endif>Partial Return</option>
-                      <option value="{{ \App\MarketingCollateralBorrowing::STATUS_CLOSED }}" @if ($filter_status === \App\MarketingCollateralBorrowing::STATUS_CLOSED) selected @endif>Closed</option>
-                      <option value="Declined" @if ($filter_status == 'Declined') selected @endif>Declined</option>
-                      <option value="Cancelled" @if ($filter_status == 'Cancelled') selected @endif>Cancelled</option>
-                    </select>
-                  </div>
-                </div>
-                <div class='col-md-2'>
-                  <div class="form-group mb-2">
-                    <label class="text-right mb-1">From</label>
-                    <input type="date" value="{{ $from }}" class="form-control form-control-sm" name="from" />
-                  </div>
-                </div>
-                <div class='col-md-2'>
-                  <div class="form-group mb-2">
-                    <label class="text-right mb-1">To</label>
-                    <input type="date" value="{{ $to }}" class="form-control form-control-sm" name="to" />
-                  </div>
-                </div>
-                <div class='col-md-2 mb-4'>
-                  <button type="submit" class="btn btn-primary btn-sm w-100">Filter</button>
-                </div>
+              <div class="form-group bmc-filter-search">
+                <label for="bmc-filter-search">Search</label>
+                <input id="bmc-filter-search" type="text" name="search" value="{{ $search ?? '' }}" class="form-control form-control-sm" placeholder="Ref. no., borrower, or event" />
               </div>
+              <div class="form-group bmc-filter-status">
+                <label for="bmc-filter-status">Status</label>
+                <select id="bmc-filter-status" name="status" class="form-control form-control-sm js-example-basic-single" style="width: 100%;">
+                  <option value="" @if ($filter_status == '') selected @endif>All</option>
+                  <option value="For Approval" @if ($filter_status == 'For Approval') selected @endif>For Approval</option>
+                  <option value="Approved" @if ($filter_status == 'Approved') selected @endif>Approved</option>
+                  <option value="{{ \App\MarketingCollateralBorrowing::STATUS_PARTIALLY_RELEASED }}" @if ($filter_status === \App\MarketingCollateralBorrowing::STATUS_PARTIALLY_RELEASED) selected @endif>Partially Released</option>
+                  <option value="{{ \App\MarketingCollateralBorrowing::STATUS_RELEASED }}" @if ($filter_status === \App\MarketingCollateralBorrowing::STATUS_RELEASED) selected @endif>Released</option>
+                  <option value="{{ \App\BmcAccountability::STATUS_PARTIALLY_RETURNED }}" @if ($filter_status === \App\BmcAccountability::STATUS_PARTIALLY_RETURNED || $return_status === \App\BmcAccountability::STATUS_PARTIALLY_RETURNED) selected @endif>Partial Return</option>
+                  <option value="{{ \App\MarketingCollateralBorrowing::STATUS_CLOSED }}" @if ($filter_status === \App\MarketingCollateralBorrowing::STATUS_CLOSED) selected @endif>Closed</option>
+                  <option value="Declined" @if ($filter_status == 'Declined') selected @endif>Declined</option>
+                  <option value="Cancelled" @if ($filter_status == 'Cancelled') selected @endif>Cancelled</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="bmc-filter-from">From</label>
+                <input id="bmc-filter-from" type="date" value="{{ $from }}" class="form-control form-control-sm" name="from" />
+              </div>
+              <div class="form-group">
+                <label for="bmc-filter-to">To</label>
+                <input id="bmc-filter-to" type="date" value="{{ $to }}" class="form-control form-control-sm" name="to" />
+              </div>
+              <button type="submit" class="btn btn-primary" title="Apply filters" aria-label="Apply filters">
+                <i class="ti-filter" aria-hidden="true"></i>
+                <span class="d-sm-none">Apply filters</span>
+              </button>
             </form>
             <div class="table-responsive">
               <table class="table table-hover table-bordered">
@@ -261,9 +315,7 @@
                         @elseif (in_array($b->status, [\App\MarketingCollateralBorrowing::STATUS_RELEASED, \App\MarketingCollateralBorrowing::STATUS_CLOSED], true))
                           <a href="{{ url('/bmc-approval/' . $b->id) }}" class="btn btn-primary btn-rounded btn-icon d-inline-flex align-items-center justify-content-center" style="vertical-align: middle;" title="View Accountability History"><i class="ti-clipboard"></i></a>
                         @else
-                          @if ($b->approved_by)
                             <button type="button" class="btn btn-info btn-rounded btn-icon" data-toggle="modal" data-target="#detailsBmc{{$b->id}}" title="View Approver Details"><i class="ti-eye"></i></button>
-                          @endif
                         @endif
                       </td>
                       <td>{{$b->reference_no}}</td>
@@ -744,7 +796,7 @@
                               <div class="bmc-section-body">
                                 <table class="table info-table">
                                   <tr><td>Borrower's Profile</td><td class="text-primary" style="font-weight: bold;">{{ $b->borrower_profile }}</td></tr>
-                                  <tr><td>Borrower's Full Name</td><td>{{ $b->borrower_first_name }} {{ $b->borrower_last_name }}</td></tr>
+                                  <tr><td>Borrower's Full Name</td><td>{{ trim($b->borrower_first_name . ' ' . $b->borrower_last_name) ?: $b->full_name }}</td></tr>
                                   @if ($b->department) <tr><td>Department</td><td>{{ $b->department ?? '-'}}</td></tr> @endif
                                   @if ($b->business_name) <tr><td>Business Name</td><td>{{ $b->business_name ?? '-'}}</td></tr> @endif
                                   @if ($b->designation)<tr><td>Designation</td><td>{{ $b->designation ?? '-'}}</td></tr> @endif

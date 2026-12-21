@@ -22,7 +22,7 @@ class IurPendingReminderMail extends Mailable {
         $this->request_for = $iur->request_for;
         $this->work_location = $iur->work_location;
         $this->created_at = $iur->created_at;
-        $this->days_pending = now()->diffInDays($iur->created_at);
+        $this->days_pending = $iur->days_pending;
     }
 
     public function build() {

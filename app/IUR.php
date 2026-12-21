@@ -81,4 +81,26 @@ class IUR extends Model implements Auditable
     {
         return $this->hasMany(IurUniformConditionImage::class, 'iur_id');
     }
+
+    // calculates how many days request has been pending excluding the sundays
+    public function getDaysPendingAttribute()
+    {
+        $current = $this->created_at->copy();
+        $now = now();
+        $seconds = 0;
+
+        // lt = less than
+        while ($current->lt($now)) {
+            $next = $current->copy()->addDay()->startOfDay()->min($now);
+
+            if (!$current->isSunday()) {
+                $seconds += $current->diffInSeconds($next);
+            }
+
+            $current = $next;
+        }
+
+        // no. of seconds per day
+        return intdiv($seconds, 86400);
+    }
 }

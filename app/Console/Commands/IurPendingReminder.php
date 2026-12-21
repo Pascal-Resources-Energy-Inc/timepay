@@ -15,9 +15,12 @@ class IurPendingReminder extends Command {
     public function handle() {
         $pending = IUR::where('status', 'Pending')
             ->whereNull('reminder_sent_at')
-            ->where('created_at', '<=', now())
+            ->where('created_at', '<=', now()->subDays(3))
             ->with('user')
-            ->get();
+            ->get()
+            ->filter(function ($iur) {
+                return $iur->days_pending >= 3;
+            });
 
         if ($pending->isEmpty()) {
             $this->info('No pending IUR requests older than 3 days.');

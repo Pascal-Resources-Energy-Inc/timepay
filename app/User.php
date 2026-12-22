@@ -37,6 +37,19 @@ class User extends Authenticatable
         'email_verified_at' => 'datetime',
     ];
 
+    public static function notificationRecipients($module, $roles = []) {
+        $assignments = ApproverSetting::active()
+            ->where('type_of_form', $module)
+            ->whereIn('access_type', $roles)
+            ->select('user_id');
+
+        return self::where('status', 'Active')
+            ->whereHas('employee', function ($employees) {
+                $employees->where('status', 'Active');
+            })
+            ->whereIn('id', $assignments->toBase());
+    }
+
     public function employee()
     {
         return $this->belongsTo(Employee::class,'id','user_id');

@@ -352,8 +352,14 @@
                     </li>
                 </ul>
                 <ul class="navbar-nav navbar-nav-right">
+                    @php
+                        $ada = \App\User::notificationRecipients(
+                            'ada',
+                            ['approver', 'viewer']
+                        )->whereKey(auth()->id())->exists();
+                    @endphp
+
                     <li class="nav-item nav-profile dropdown">
-                        <span id="span"></span>
                         <a class="nav-link dropdown-toggle" href="#" data-toggle="dropdown" id="profileDropdown">
                             <img class="rounded-circle" style='width:34px;height:34px;' src='{{ URL::asset(auth()->user()->employee->avatar) }}' onerror="this.src='{{ URL::asset('/images/no_image.png') }}';">
                         </a>
@@ -520,12 +526,19 @@
                             <span class="menu-title">Incident Report</span>
                         </a>
                     </li>
-                    <li class="nav-item @if (request()->is('compenben/requests*')) active @endif" title="Compensation and Benefits">
-                        <a class="nav-link" href="{{ route('compenben.index') }}" onclick='show()'>
-                            <i class="ti-clipboard menu-icon"></i>
-                            <span class="menu-title">CompenBen Report</span>
-                        </a>
-                    </li>
+                    
+                    @if (\App\ApproverSetting::active()
+                            ->where('user_id', auth()->id())
+                            ->where('type_of_form', 'compenben')
+                            ->where('access_type', 'viewer')
+                            ->exists())
+                        <li class="nav-item @if (request()->is('compenben/requests*')) active @endif" title="Compensation and Benefits">
+                            <a class="nav-link" href="{{ route('compenben.index') }}" onclick='show()'>
+                                <i class="ti-clipboard menu-icon"></i>
+                                <span class="menu-title">CompenBen Report</span>
+                            </a>
+                        </li>
+                    @endif
                     @php 
                         $viewer = [
                             'President',
@@ -548,14 +561,7 @@
                     </li>
                     @endif
 
-                    @if (
-                        auth()->user() 
-                        && \App\ApproverSetting::where('user_id', auth()->id())
-                            ->where('type_of_form', 'ada')
-                            ->whereIn('access_type', ['viewer', 'approver'])
-                            ->where('status', 'Active')
-                            ->exists()
-                    )
+                    @if ($ada)
                     <!-- <li class="nav-item ">  -->
                     <!--     <a class="nav-link" href="/ada-applications" title="Area Distributorship Application"> -->
                     <!--         <i class="ti-briefcase menu-icon"></i> -->

@@ -96,7 +96,7 @@ class ApproverSettingController extends Controller
         $request->validate([
             'user_id' => 'required|exists:users,id',
             'type_of_forms' => 'required|array|min:1',
-            'type_of_forms.*' => 'in:leave,ot,dtr,pd,ad,ne,coe,uir,mta,bmc,ldr,pr,ada',
+            'type_of_forms.*' => 'in:leave,ot,dtr,pd,ad,ne,coe,uir,mta,bmc,ldr,pr,ada,compenben',
             'work_location' => 'nullable|array',
             'access_type' => 'required|in:approver,viewer'
         ]);

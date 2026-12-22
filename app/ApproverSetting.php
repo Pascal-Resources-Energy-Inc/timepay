@@ -49,8 +49,6 @@ class ApproverSetting extends Model implements Auditable
 
     public static function getFormTypes()
     {
-        // 'pr' => 'Publication Request',
-        // 'ada' => 'Area Distributorship Application',
         return [
             'leave' => 'Leaves',
             'ot' => 'Overtime',
@@ -63,6 +61,9 @@ class ApproverSetting extends Model implements Auditable
             'mta' => 'Monetized Transportation Allowance',
             'ldr' => 'Layout Design Request',
             'bmc' => 'Borrowing Marketing Collateral',
+            'compenben' => 'Compensation and Benefits Report',
+            'pr' => 'Publication Request',
+            'ada' => 'Area Distributorship Application',
         ];
     }
     

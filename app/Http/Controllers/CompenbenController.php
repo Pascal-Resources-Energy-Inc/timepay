@@ -30,20 +30,17 @@ class CompenbenController extends Controller {
         'Others',
     ];
 
-    private function authorizeHrHead() {
-        $employee = optional(auth()->user())->employee;
-
-        if (
-            !$employee
-            || $employee->position !== 'HR Head'
-            || $employee->status !== 'Active'
-        ) {
-            abort(403);
-        }
-    }
-
     public function index(Request $request) {
-        $this->authorizeHrHead();
+        $authorizeUser = \App\ApproverSetting::active()
+            ->where('user_id', auth()->id())
+            ->where('type_of_form', 'compenben')
+            ->where('access_type', 'viewer')
+            ->exists();
+
+        if (!$authorizeUser) {
+            Alert::error('Unauthorized Access.')->persistent('Dismiss');
+            return redirect('/');
+        }
 
         $request->validate([
             'from' => 'nullable|date',
@@ -69,7 +66,16 @@ class CompenbenController extends Controller {
     }
 
     public function show($id) {
-        $this->authorizeHrHead();
+        $authorizeUser = \App\ApproverSetting::active()
+            ->where('user_id', auth()->id())
+            ->where('type_of_form', 'compenben')
+            ->where('access_type', 'viewer')
+            ->exists();
+
+        if (!$authorizeUser) {
+            Alert::error('Unauthorized Access.')->persistent('Dismiss');
+            return redirect('/');
+        }
 
         return view('compenben.show', [
             'compenben' => Compenben::findOrFail($id),

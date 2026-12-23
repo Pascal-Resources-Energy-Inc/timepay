@@ -51,8 +51,7 @@ class EmployeePassNotifier {
             case 'submitted':
                 return User::whereKey($pass->approved_by)->where('id', '<>', $pass->prepared_by);
             case 'for_hr':
-                return User::notificationRecipients('epass', ['approver'])
-                    ->where('id', '<>', $pass->prepared_by);
+                return User::notificationRecipients('epass', ['approver']);
             case 'disapproved':
                 return User::whereKey($pass->prepared_by);
             default:

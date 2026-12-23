@@ -70,10 +70,10 @@ class EmployeePass extends Model {
     // The sidebar and the review page must count the same actionable passes.
     public static function pendingFor($userId, $isHrApprover) {
         return self::awaitingApproval()
-            ->where('prepared_by', '<>', $userId)
             ->where(function ($query) use ($userId, $isHrApprover) {
                 $query->where(function ($immediate) use ($userId) {
                     $immediate->whereNull('is_sig')
+                        ->where('prepared_by', '<>', $userId)
                         ->whereIn('prepared_by', self::directReports($userId));
                 });
 

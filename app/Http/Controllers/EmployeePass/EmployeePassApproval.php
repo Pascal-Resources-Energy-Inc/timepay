@@ -170,11 +170,11 @@ class EmployeePassApproval extends Controller {
         ])->validate();
 
         // Both decisions check the current stage in the same write that records the result.
-        $pass = EmployeePass::awaitingApproval()->whereKey($validated['id'])
-            ->where('prepared_by', '<>', $user->id);
+        $pass = EmployeePass::awaitingApproval()->whereKey($validated['id']);
 
         if ($stage === 'immediate') {
             $pass->whereNull('is_sig')
+                ->where('prepared_by', '<>', $user->id)
                 ->whereIn('prepared_by', EmployeePass::directReports($user->id));
         } else {
             abort_unless($stage === 'hr' && EmployeePass::isHrApprover($user->id), 403);

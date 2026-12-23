@@ -64,6 +64,7 @@ class ApproverSetting extends Model implements Auditable
             'compenben' => 'Compensation and Benefits Report',
             'pr' => 'Publication Request',
             'ada' => 'Area Distributorship Application',
+            'epass' => 'Employee Pass',
         ];
     }
     

@@ -447,6 +447,7 @@
                                 {{-- <li class="nav-item "> <a class="nav-link " href="{{ url('/work-from-home') }}">Work from home</a></li> --}}
 
                                 <li class="nav-item "> <a class="nav-link " href="{{ url('/travel-order') }}" onsubmit="show()">Travel Order</a></li>
+                                <li class="nav-item"><a class="nav-link {{ request()->is('employee-pass', 'employee-pass/*') ? 'active' : '' }}" href="{{ url('/employee-pass') }}">Employee Pass</a></li>
                                 <li class="nav-item "> <a class="nav-link " href="{{ url('/dtr-correction') }}" onsubmit="show()">DTR Correction</a></li>
                                 <li class="nav-item "> <a class="nav-link " href="{{ url('/planning') }}">Planning</a></li>
                                 {{-- <li class="nav-item "> <a class="nav-link " target='_blank' href="https://form.jotform.com/260830852764058" style="text-wrap: auto">Monetized Transportation Allowance</a></li> --}}
@@ -611,15 +612,21 @@
                         $approvalUserId = $approvalUser->id;
                         $activeApprovalTypes = \App\ApproverSetting::where('user_id', $approvalUserId)
                             ->where('status', 'Active')
-                            ->whereIn('type_of_form', ['coe', 'uir', 'ot', 'bmc', 'pr', 'ldr', 'mta'])
+                            ->whereIn('type_of_form', ['coe', 'uir', 'ot', 'bmc', 'pr', 'ldr', 'mta', 'epass'])
                             ->pluck('type_of_form');
                         $hasEmployeeApprovalAssignments = \App\EmployeeApprover::where('approver_id', $approvalUserId)->exists();
 
                         $canViewIur = $activeApprovalTypes->contains('uir')
                             || optional($approvalUser->employee)->position === 'HR Head';
+                        $isEmployeePassHr = $isEmployeePassHr ?? ($activeApprovalTypes->contains('epass')
+                            && \App\EmployeePass::isHrApprover($approvalUserId));
+                        $canReviewPasses = $isEmployeePassHr || \App\EmployeePass::directReports($approvalUserId)->exists();
 
                         $approvalModules = [
                             ['Leave', '/for-leave', $hasEmployeeApprovalAssignments, 'pending_leave_count'],
+                            ['Employee Pass', '/employee-pass-approval', $canReviewPasses, function ($userId) use ($isEmployeePassHr) {
+                                return \App\EmployeePass::pendingFor($userId, $isEmployeePassHr)->count();
+                            }],
                             ['COE Request', '/coe-approval', $activeApprovalTypes->contains('coe'), 'pending_coe_count'],
                             ['ID & Uniform Request', '/iur-approval', $canViewIur, 'pending_uir_count'],
                             ['Overtime', '/for-overtime', $activeApprovalTypes->contains('ot'), 'pending_overtime_count'],

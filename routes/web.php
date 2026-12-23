@@ -33,6 +33,11 @@
         Route::post('updateEmpInfo/{id}', 'UserController@updateEmpInfo');
         Route::post('updateEmpContactInfo/{id}', 'UserController@updateEmpContactInfo');
 
+        Route::get('notifications', 'NotificationController@index')->name('notifications.index');
+        Route::get('notifications/unread-count', 'NotificationController@unreadCount')->name('notifications.unread-count');
+        Route::post('notifications/read-all', 'NotificationController@markAllAsRead')->name('notifications.read-all');
+        Route::post('notifications/{id}/read', 'NotificationController@markAsRead')->name('notifications.read');
+
         //employees
         Route::get('/dashboard', 'HomeController@index')->name('home');
         Route::get('/Admindashboard', 'HomeController@dashboardAdmin')->name('Admindashboard');
@@ -226,6 +231,17 @@
         // Route::post('/planning/upload-files', 'EmployeePlanningController@uploadFiles')->name('planning.upload-files');
         Route::get('/planning/{id}/files', 'HomeController@getFiles')->name('planning.get-files');
         Route::get('/disable-planning/{id}', 'EmployeePlanningController@disablePlanning')->name('planning.disable');
+
+        // Employee Pass
+        Route::get('/employee-pass', 'EmployeePassController@index')->name('employee-pass.index');
+        Route::get('/employee-pass/create', 'EmployeePassController@create')->name('employee-pass.create');
+        Route::post('/employee-pass', 'EmployeePassController@store')->name('employee-pass.store');
+        Route::get('/employee-pass/{id}/edit', 'EmployeePassController@edit')->where('id', '[0-9]+')->name('employee-pass.edit');
+        Route::put('/employee-pass/{id}', 'EmployeePassController@update')->where('id', '[0-9]+')->name('employee-pass.update');
+
+        Route::get('/employee-pass-approval', 'EmployeePass\EmployeePassApproval@index')->name('employee-pass-approval.index');
+        Route::post('/employee-pass-approval/{id}/immediate', 'EmployeePass\EmployeePassApproval@approveByImmediate')->name('employee-pass-approval.immediate');
+        Route::post('/employee-pass-approval/{id}/hr', 'EmployeePass\EmployeePassApproval@approveByHr')->name('employee-pass-approval.hr');
 
         // ID & Uniform Request
         Route::get('iur', 'IurController@index')->name('iur.index');

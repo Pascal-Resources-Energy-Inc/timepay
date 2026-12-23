@@ -238,10 +238,13 @@
         Route::post('/employee-pass', 'EmployeePassController@store')->name('employee-pass.store');
         Route::get('/employee-pass/{id}/edit', 'EmployeePassController@edit')->where('id', '[0-9]+')->name('employee-pass.edit');
         Route::put('/employee-pass/{id}', 'EmployeePassController@update')->where('id', '[0-9]+')->name('employee-pass.update');
+        Route::patch('/employee-pass/{id}/cancel', 'EmployeePassController@cancel')->where('id', '[0-9]+')->name('employee-pass.cancel');
 
         Route::get('/employee-pass-approval', 'EmployeePass\EmployeePassApproval@index')->name('employee-pass-approval.index');
         Route::post('/employee-pass-approval/{id}/immediate', 'EmployeePass\EmployeePassApproval@approveByImmediate')->name('employee-pass-approval.immediate');
         Route::post('/employee-pass-approval/{id}/hr', 'EmployeePass\EmployeePassApproval@approveByHr')->name('employee-pass-approval.hr');
+        Route::post('/employee-pass-approval/{id}/{stage}/disapprove', 'EmployeePass\EmployeePassApproval@disapprove')
+            ->where('stage', 'immediate|hr')->name('employee-pass-approval.disapprove');
 
         // ID & Uniform Request
         Route::get('iur', 'IurController@index')->name('iur.index');

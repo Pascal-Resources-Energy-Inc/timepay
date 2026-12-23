@@ -9,6 +9,22 @@
             <img src="{{ asset('images/PASCAL_RESOURCES_ENERGY_INC.png') }}" alt="Pascal Resources Energy, Inc.">
             <strong>EMPLOYEE PASS</strong>
         </div>
+        @if (!$editing && $pass->cancelled_at)
+            <div class="ep-decision ep-cancelled">
+                <strong>Cancelled by requestor</strong> on {{ date('M j, Y, g:i A', strtotime($pass->cancelled_at)) }}
+            </div>
+        @elseif (!$editing && $pass->disapproved_stage)
+            <div class="ep-decision ep-disapproved">
+                <strong>Disapproved by {{ $pass->disapprovedBy->name ?? '-' }}</strong>
+                ({{ $pass->disapproved_stage === 'hr' ? 'HR' : 'Immediate Superior' }})
+                @if ($pass->disapproved_at)
+                    on {{ date('M j, Y, g:i A', strtotime($pass->disapproved_at)) }}
+                @endif
+                @if (filled($pass->disapproval_reason))
+                    <div class="ep-reason">{{ $pass->disapproval_reason }}</div>
+                @endif
+            </div>
+        @endif
 
         <div class="ep-pair ep-identity">
             <div>
@@ -152,7 +168,7 @@
         <div class="ep-hr">
             <div class="ep-hr-heading">For Human Resources only</div>
             @php
-                $awaitingHr = $editing || blank($pass->hr_signature);
+                $awaitingHr = $editing || (!$pass->cancelled_at && !$pass->disapproved_stage && blank($pass->hr_signature));
                 $receivedBy = $editing ? null : ($pass->receivedBy->name ?? null);
                 $receivedAt = !$editing && $pass->received_at ? date('F j, Y g:i A', strtotime($pass->received_at)) : null;
             @endphp

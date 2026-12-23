@@ -37,6 +37,15 @@ class AddEmployeePassTable extends Migration
             $table->unsignedInteger('hr_approval')->nullable();
             $table->string('hr_signature', 255)->nullable();
 
+            // disapproval
+            $table->unsignedInteger('disapproved_by')->nullable();
+            $table->string('disapproved_stage', 20)->nullable();
+            $table->dateTime('disapproved_at')->nullable();
+            $table->text('disapproval_reason')->nullable();
+
+            // cancel
+            $table->dateTime('cancelled_at')->nullable();
+
             $table->unsignedInteger('received_by')->nullable();
             $table->datetime('received_at')->nullable();
             $table->timestamps();

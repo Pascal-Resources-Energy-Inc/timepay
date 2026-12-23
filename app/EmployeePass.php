@@ -44,6 +44,10 @@ class EmployeePass extends Model {
         return $this->belongsTo(User::class, 'received_by', 'id');
     }
 
+    public function disapprovedBy() {
+        return $this->belongsTo(User::class, 'disapproved_by', 'id');
+    }
+
     public static function isHrApprover($userId) {
         return ApproverSetting::active()
             ->where('user_id', $userId)
@@ -56,11 +60,17 @@ class EmployeePass extends Model {
         return Employee::select('user_id')->where('immediate_sup', $userId);
     }
 
+    public static function awaitingApproval() {
+        return self::whereNull('hr_approval')
+            ->whereNull('hr_signature')
+            ->whereNull('disapproved_stage')
+            ->whereNull('cancelled_at');
+    }
+
     // The sidebar and the review page must count the same actionable passes.
     public static function pendingFor($userId, $isHrApprover) {
-        return self::where('prepared_by', '<>', $userId)
-            ->whereNull('hr_approval')
-            ->whereNull('hr_signature')
+        return self::awaitingApproval()
+            ->where('prepared_by', '<>', $userId)
             ->where(function ($query) use ($userId, $isHrApprover) {
                 $query->where(function ($immediate) use ($userId) {
                     $immediate->whereNull('is_sig')

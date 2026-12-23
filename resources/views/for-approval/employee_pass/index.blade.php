@@ -7,7 +7,7 @@
         <div class="ep-cards d-block">
             <div class="card ep-summary col-sm-6 col-lg-4 is-active">
                 <span class="ep-icon ep-all"><i class="ti-files" aria-hidden="true"></i></span>
-                <span><span class="ep-label">For Approval</span><strong>{{ number_format($passes->total()) }}</strong></span>
+                <span><span class="ep-label">For Approval</span><strong>{{ number_format($pendingCount) }}</strong></span>
             </div>
         </div>
 
@@ -83,18 +83,7 @@
                                     <td class="ep-text" data-label="Destination">{{ $pass->location_or_destination }}</td>
                                     <td data-label="Departure">{{ $pass->departure_time ? date('g:i A', strtotime($pass->departure_time)) : '-' }}</td>
                                     <td data-label="Arrival">{{ $pass->arrival_time ? date('g:i A', strtotime($pass->arrival_time)) : '-' }}</td>
-                                    @foreach (['Immediate Superior' => filled($pass->is_sig), 'HR' => filled($pass->hr_signature)] as $role => $signed)
-                                        <td data-label="{{ $role }}" class="ep-text">
-                                            <div>
-                                                <span class="ep-type {{ $signed ? 'ep-approved' : 'ep-pending' }}">{{ $signed ? 'Signed' : 'Unsigned' }}</span>
-                                                @if ($role === 'Immediate Superior')
-                                                    <small class="d-block text-muted mt-1">{{ $pass->immediateSuperior->name ?? '-' }}</small>
-                                                @elseif ($signed)
-                                                    <small class="d-block text-muted mt-1">{{ $pass->hrApproval->name ?? '-' }}</small>
-                                                @endif
-                                            </div>
-                                        </td>
-                                    @endforeach
+                                    @include('forms.employee_pass.approval_status')
                                 </tr>
                             @empty
                                 <tr>
@@ -124,14 +113,23 @@
     @include('for-approval.employee_pass.signature_pad')
 @endif
 <script>
-    $('.ep-review-form').on('submit', function (event) {
+    $('.ep-disapprove-open').on('click', function () {
+        document.getElementById(this.getAttribute('aria-controls')).showModal();
+    });
+    $('.ep-disapprove [data-cancel]').on('click', function () {
+        this.closest('dialog').close();
+    });
+    $('.ep-disapprove').on('keydown', function (event) {
+        if (event.key === 'Escape') event.stopPropagation();
+    });
+    $('.ep-review-form, .ep-disapprove form').on('submit', function (event) {
         const button = this.querySelector('button[type="submit"]');
         if (button.disabled) {
             event.preventDefault();
             return;
         }
-        button.disabled = true;
-        button.textContent = 'Approving…';
+        $(this).closest('.ep-modal').find('button[type="submit"], .ep-disapprove-open').prop('disabled', true);
+        button.textContent = this.classList.contains('ep-review-form') ? 'Approving...' : 'Disapproving...';
     });
 </script>
 @endsection

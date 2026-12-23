@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\EmployeePass;
+use App\Services\EmployeePassNotifier;
 use App\Services\EmployeePassSignature;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
@@ -51,7 +52,7 @@ class EmployeePassController extends Controller {
             'header' => 'forms',
             'filters' => $filters,
             'counts' => $counts,
-            'passes' => $query->with(['immediateSuperior:id,name', 'hrApproval:id,name', 'receivedBy:id,name'])
+            'passes' => $query->with(['immediateSuperior:id,name', 'hrApproval:id,name', 'receivedBy:id,name', 'disapprovedBy:id,name'])
                 ->orderByDesc('id')->paginate(20)->appends($filters),
         ]);
     }
@@ -118,6 +119,7 @@ class EmployeePassController extends Controller {
             throw ValidationException::withMessages(['pass' => 'Unable to submit your pass. Please try again.']);
         }
 
+        EmployeePassNotifier::notify($pass->id, 'submitted');
         Alert::success('Employee pass submitted')->persistent('Dismiss');
         return redirect()->route('employee-pass.index');
     }
@@ -151,12 +153,21 @@ class EmployeePassController extends Controller {
         return redirect()->route('employee-pass.index');
     }
 
+    public function cancel(Request $request, $id) {
+        // Apply the same owner and review checks as Edit in the cancellation update.
+        $cancelled = $this->editablePass($request, $id)->update(['cancelled_at' => now()]);
+        if (!$cancelled) {
+            return back()->withErrors(['pass' => 'This employee pass can no longer be cancelled.']);
+        }
+
+        Alert::success('Employee pass cancelled')->persistent('Dismiss');
+        return back();
+    }
+
     private function editablePass(Request $request, $id) {
-        return EmployeePass::whereKey($id)
+        return EmployeePass::awaitingApproval()->whereKey($id)
             ->where('prepared_by', $request->user()->id)
-            ->whereNull('is_sig')
-            ->whereNull('hr_approval')
-            ->whereNull('hr_signature');
+            ->whereNull('is_sig');
     }
 
     private function editUnavailable() {

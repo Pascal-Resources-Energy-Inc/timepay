@@ -74,11 +74,22 @@
                                                 aria-label="View pass for {{ $pass->pass_date }} to {{ $pass->location_or_destination }}">
                                             <i class="ti-eye" aria-hidden="true"></i>
                                         </button>
-                                        @if (is_null($pass->is_sig) && is_null($pass->hr_approval) && is_null($pass->hr_signature))
+                                        @if (is_null($pass->cancelled_at) && is_null($pass->disapproved_stage) && is_null($pass->is_sig)
+                                             && is_null($pass->hr_approval) && is_null($pass->hr_signature))
                                             <a href="{{ route('employee-pass.edit', $pass->id) }}" class="btn btn-warning btn-rounded btn-icon ml-1"
                                                title="Edit pass" aria-label="Edit pass for {{ $pass->pass_date }} to {{ $pass->location_or_destination }}">
                                                 <i class="ti-pencil-alt" aria-hidden="true"></i>
                                             </a>
+                                            <form class="d-inline" method="post" action="{{ route('employee-pass.cancel', $pass->id) }}">
+                                                @csrf
+                                                @method('PATCH')
+                                                <button type="button" class="btn btn-danger btn-rounded btn-icon ml-1 ep-cancel-request"
+                                                        data-pass="{{ date('M j, Y', strtotime($pass->pass_date)) }} to {{ $pass->location_or_destination }}"
+                                                        title="Cancel pass" aria-haspopup="dialog"
+                                                        aria-label="Cancel pass for {{ $pass->pass_date }} to {{ $pass->location_or_destination }}">
+                                                    <i class="fa fa-ban" aria-hidden="true"></i>
+                                                </button>
+                                            </form>
                                         @endif
                                     </td>
                                     <td class="ep-date">{{ date('M j, Y', strtotime($pass->pass_date)) }}</td>
@@ -87,18 +98,7 @@
                                     <td class="ep-text" data-label="Purpose"><span class="ep-excerpt">{{ $pass->purpose }}</span></td>
                                     <td data-label="Departure">{{ $pass->departure_time ? date('g:i A', strtotime($pass->departure_time)) : '-' }}</td>
                                     <td data-label="Arrival">{{ $pass->arrival_time ? date('g:i A', strtotime($pass->arrival_time)) : '-' }}</td>
-                                    @foreach (['Immediate Superior' => filled($pass->is_sig), 'HR' => filled($pass->hr_signature)] as $role => $signed)
-                                        <td data-label="{{ $role }}" class="ep-text">
-                                            <div>
-                                                <span class="ep-type {{ $signed ? 'ep-approved' : 'ep-pending' }}">{{ $signed ? 'Signed' : 'Unsigned' }}</span>
-                                                @if ($role === 'Immediate Superior')
-                                                    <small class="d-block text-muted mt-1">{{ $pass->immediateSuperior->name ?? '-' }}</small>
-                                                @elseif ($signed)
-                                                    <small class="d-block text-muted mt-1">{{ $pass->hrApproval->name ?? '-' }}</small>
-                                                @endif
-                                            </div>
-                                        </td>
-                                    @endforeach
+                                    @include('forms.employee_pass.approval_status')
                                 </tr>
                             @empty
                                 <tr>
@@ -121,4 +121,25 @@
 @foreach ($passes as $pass)
     @include('forms.employee_pass.show', ['pass' => $pass])
 @endforeach
+@endsection
+
+@section('js')
+<script>
+    $('.ep-cancel-request').on('click', function () {
+        Swal.fire({
+            title: 'Cancel this employee pass?',
+            icon: 'warning',
+            showCancelButton: true,
+            cancelButtonText: 'Keep',
+            confirmButtonText: 'Yes, cancel',
+            confirmButtonColor: '#dc3545',
+            reverseButtons: true,
+            focusCancel: true
+        }).then((result) => {
+            if (!result.isConfirmed || this.disabled) return;
+            this.disabled = true;
+            this.form.submit();
+        });
+    });
+</script>
 @endsection

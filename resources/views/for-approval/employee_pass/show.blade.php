@@ -1,12 +1,7 @@
 @php
-    $signingStage = null;
-    if (is_null($pass->hr_approval) && is_null($pass->hr_signature)) {
-        if (is_null($pass->is_sig)) {
-            $signingStage = 'immediate';
-        } elseif ($isEmployeePassHr && filled($pass->is_sig)) {
-            $signingStage = 'hr';
-        }
-    }
+    $signingStage = $pendingIds->contains($pass->id)
+        ? (is_null($pass->is_sig) ? 'immediate' : 'hr')
+        : null;
 @endphp
 <div class="modal fade ep-modal" id="ep-review-{{ $pass->id }}" tabindex="-1" role="dialog"
      aria-labelledby="ep-title-{{ $pass->id }}" aria-hidden="true">
@@ -36,8 +31,9 @@
                     </div>
                 @endif
                 <button type="button" class="btn btn-outline border btn-sm" data-dismiss="modal">Close</button>
-                <!-- <button type="button" class="btn btn-outline-primary btn-sm" onclick="window.print()">Print</button> -->
                 @if ($signingStage)
+                    <button type="button" class="btn btn-danger btn-sm ep-disapprove-open"
+                            aria-haspopup="dialog" aria-controls="ep-disapprove-{{ $pass->id }}">Disapprove</button>
                     <form method="post" class="ep-review-form"
                           action="{{ route('employee-pass-approval.' . $signingStage, ['id' => $pass->id]) }}">
                         @csrf
@@ -48,6 +44,21 @@
                     </form>
                 @endif
             </div>
+            @if ($signingStage)
+                <dialog class="ep-pad ep-disapprove" id="ep-disapprove-{{ $pass->id }}"
+                        aria-labelledby="ep-disapprove-title-{{ $pass->id }}">
+                    <form method="post" action="{{ route('employee-pass-approval.disapprove', ['id' => $pass->id, 'stage' => $signingStage]) }}">
+                        @csrf
+                        <label for="ep-reason-{{ $pass->id }}">Reason <span class="text-danger">*</span></label>
+                        <textarea class="form-control" id="ep-reason-{{ $pass->id }}" rows="3" name="disapproval_reason"
+                                  maxlength="1000" placeholder="Explain your decision to the requestor" style="resize: none;" autofocus required></textarea>
+                        <div class="d-flex justify-content-end mt-3">
+                            <button type="button" class="btn btn-outline border btn-sm mr-2" data-cancel>Cancel</button>
+                            <button type="submit" class="btn btn-danger btn-sm">Disapprove</button>
+                        </div>
+                    </form>
+                </dialog>
+            @endif
         </div>
     </div>
 </div>

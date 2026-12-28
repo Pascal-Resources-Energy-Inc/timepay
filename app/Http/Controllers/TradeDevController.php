@@ -760,7 +760,7 @@ class TradeDevController extends Controller
             'purchase_amount' => 'required|numeric|min:0',
             'program_type' => 'nullable|in:Roadshow,Mini-Roadshow,Non-Roadshow',
             'program_area' => 'required_if:program_type,Roadshow,Mini-Roadshow|nullable|string|max:255',
-            'lead_generator' => 'required|in:FB,Shopee,Gaz Lite Website,Events,Kaagapay,Referral,MFI,MD,PD,AD,D,Own Accounts,Packworks,Lazada',
+            'lead_generator' => 'required|in:FB,Shopee,Gaz Lite Website,Events,Kaagapay,Referral,MFI,MD,PD,AD,D,Plant,Own Accounts,Packworks,Lazada',
             'lead_reference' => 'required_if:lead_generator,FB,Shopee,Gaz Lite Website,Packworks|nullable|string|max:500',
             'supplier_name' => 'nullable|string|max:255',
             'status' => 'required|in:Decline,Interested,For Delivery,Delivered',

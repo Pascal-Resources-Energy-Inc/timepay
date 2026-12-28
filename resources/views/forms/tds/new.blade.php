@@ -358,6 +358,7 @@
                   <option value="Referral" {{ old('lead_generator') == 'Referral' ? 'selected' : '' }}>Referral</option>
                   <option value="MFI" {{ old('lead_generator') == 'MFI' ? 'selected' : '' }}>MFI</option>
                   <option value="Packworks" {{ old('lead_generator') == 'Packworks' ? 'selected' : '' }}>Packworks</option>
+                  <option value="Plant" {{ old('lead_generator') == 'Plant' ? 'selected' : '' }}>Plant</option>
                   <option value="MD" {{ old('lead_generator') == 'MD' ? 'selected' : '' }}>MD</option>
                   <option value="PD" {{ old('lead_generator') == 'PD' ? 'selected' : '' }}>PD</option>
                   <option value="AD" {{ old('lead_generator') == 'AD' ? 'selected' : '' }}>AD</option>

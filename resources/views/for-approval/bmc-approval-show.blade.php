@@ -390,11 +390,7 @@
                               ][$extension->status] ?? 'secondary';
                             @endphp
                             <article class="{{ $loop->first ? '' : 'border-top mt-4 pt-4' }}">
-                              <div class="d-flex align-items-center justify-content-between mb-2">
-                                <h6 class="font-weight-bold mb-0">
-                                  <i class="ti-calendar text-primary mr-1" aria-hidden="true"></i>
-                                  Return dates
-                                </h6>
+                              <div class="d-flex align-items-center justify-content-end mb-2">
                                 <span class="badge badge-{{ $statusColor }}">{{ ucfirst($extension->status) }}</span>
                               </div>
                               <div class="d-flex align-items-center bg-light rounded mb-3"
@@ -410,8 +406,8 @@
                                 </div>
                               </div>
                               <div class="mb-3">
-                                <h6 class="font-weight-bold mb-1">Reason for extension</h6>
-                                <p class="text-break mb-0" style="white-space: pre-wrap;">{{ $extension->reason }}</p>
+                                <h6 class="font-weight-semibold mb-1">Reason for extension</h6>
+                                <p class="text-break mb-0 p-1" style="background-color: #e6e6e6; white-space: pre-wrap;">{{ $extension->reason }}</p>
                               </div>
                               @if ($isPending)
                                 <form method="POST" action="{{ route('bmc.extensions.review', $extension->id) }}" data-bmc-extension-review>
@@ -424,13 +420,13 @@
                                     </div>
                                   @endif
                                   <div class="form-group mb-3">
-                                    <label for="bmcExtensionRemarks{{ $extension->id }}" class="font-weight-bold mb-1">
+                                    <label for="bmcExtensionRemarks{{ $extension->id }}" class="font-weight-semibold mb-1">
                                       Remarks <small class="text-muted font-weight-normal">(optional)</small>
                                     </label>
                                     <textarea id="bmcExtensionRemarks{{ $extension->id }}" name="remarks"
                                       class="form-control" rows="2">{{ $isReviewRetry ? old('remarks') : '' }}</textarea>
                                   </div>
-                                  <div class="d-flex flex-wrap justify-content-end border-top pt-3" style="gap: .5rem;">
+                                  <div class="d-flex flex-wrap justify-content-end pt-2" style="gap: .5rem;">
                                     <button type="submit" name="decision" value="decline" class="btn btn-danger btn-sm">Decline</button>
                                     <button type="submit" name="decision" value="approve" class="btn btn-success btn-sm">Approve</button>
                                   </div>

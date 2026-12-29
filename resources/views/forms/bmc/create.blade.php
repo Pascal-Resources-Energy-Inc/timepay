@@ -192,7 +192,7 @@
 
               <div class="modal-footer d-flex flex-column flex-sm-row align-items-stretch align-items-sm-center">
                   <a href="{{ route('bmc.index') }}" class="btn btn-light border">Close</a>
-                  <button type="submit" class="btn btn-primary">Submit</button>
+                  <button type="submit" id="bmc-submit-button" class="btn btn-primary">Submit</button>
               </div>
             </form>
           </div>
@@ -363,6 +363,25 @@
 <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
 <script>
   $(document).ready(function() {
+    var submitButton = document.getElementById('bmc-submit-button');
+
+    submitButton.form.addEventListener('submit', function (event) {
+      if (submitButton.disabled) {
+        event.preventDefault();
+        return;
+      }
+
+      submitButton.disabled = true;
+      submitButton.textContent = 'Submitting...';
+    });
+
+    window.addEventListener('pageshow', function (event) {
+      if (event.persisted) {
+        submitButton.disabled = false;
+        submitButton.textContent = 'Submit';
+      }
+    });
+
     var $quantityRows = $('[data-bmc-quantity-row]');
 
     $quantityRows.each(function () {
